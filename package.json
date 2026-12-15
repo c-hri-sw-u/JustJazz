@@ -1,0 +1,9 @@
+{
+  "name": "just-jazz",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "python3 serve.py",
+    "test": "node --test"
+  }
+}
