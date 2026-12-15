@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chord, noteAt, isOdd, isChordTone, noteName, stepOf, reharmonise, voicing, KEY_STEPS } from '../src/music.js';
-import { tune } from '../src/tune.js';
+import { arrange } from '../src/tune.js';
 import { Band, KIT, INTRO } from '../src/band.js';
 
+const tune = arrange('rhythm');
 function seeded(s) {
   return () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
@@ -248,11 +249,23 @@ test('bass: steady beats walk under a solo, free playing leads, and the line com
   assert.equal(count(p, 'bass', 'walk', 5, 40), 0);
   assert.ok(solos(p, 'horn', 10, 40) + solos(p, 'piano', 10, 40) > 10);
 
-  const free = at('bass');
-  const q = run(free, 0, 16, { ...note(4, 0.3, 2), ...note(4.5, 0.3, 4), ...note(5, 0.3, 5) });
-  assert.ok(q.some((e) => e.tag === 'reply' && e.inst !== 'bass'));
-  assert.equal(count(q, 'bass', 'walk', 4.5, 5), 0);
-  assert.ok(count(q, 'bass', 'walk', 8, 16) >= 6);
+  // A few notes are not yet a solo: the others play on. Fast and for long, and it is.
+  const few = at('bass');
+  run(few, 0, 8, { ...note(4, 0.3, 2), ...note(4.5, 0.3, 4), ...note(5, 0.3, 5) });
+  assert.equal(few.role, 'back');
+  const fast = {};
+  for (let i = 0; i < 14; i++) Object.assign(fast, note(4 + i / 2, 0.3, 2 + (i % 5)));
+  let comps = 0;
+  for (let seed = 0; seed < 10; seed++) {
+    const free = at('bass', seed);
+    const q = run(free, 0, 24, fast);
+    assert.ok(q.some((e) => e.tag === 'reply' && e.inst !== 'bass'));
+    assert.equal(count(q, 'bass', 'walk', 8.5, 10.5), 0);
+    assert.ok(count(q, 'bass', 'walk', 16, 24) >= 6);
+    assert.ok(count(q, 'drums', 'time', 8, 11) >= 3, 'a pulse under it');
+    comps += count(q, 'piano', 'comp', 8, 12);
+  }
+  assert.ok(comps >= 5, `the piano stays: ${comps}`);
 });
 
 test('drums: keeping time backs the band; a burst stops it, and the horn answers', () => {
@@ -261,16 +274,65 @@ test('drums: keeping time backs the band; a burst stops it, and the horn answers
   const b = at('drums');
   const p = run(b, 0, 40, time);
   assert.ok(b.backing(40));
-  assert.equal(count(p, 'drums', 'time', 5, 40), 0);
+  assert.ok(p.filter((e) => e.tag === 'time' && e.beat > 5).every((e) => e.vel <= 0.3), 'only a quiet pulse of their own');
   assert.ok(count(p, 'bass', 'walk', 5, 40) > 30);
 
   const burst = {};
-  for (let t = 4; t < 12; t += 0.25) Object.assign(burst, note(t, 0.1, 6));
+  for (let t = 4; t < 14; t += 0.25) Object.assign(burst, note(t, 0.1, 6));
   const b2 = at('drums');
-  const q = run(b2, 0, 20, burst);
-  assert.equal(q.filter((e) => e.inst !== 'drums' && e.beat > 7 && e.beat < 12).length, 0);
+  const q = run(b2, 0, 24, burst);
+  assert.ok(count(q, 'bass', 'walk', 8, 14) >= 5, 'the bass walks on under the solo');
+  assert.ok(count(q, 'piano', 'comp', 8, 14) >= 2, 'and the piano marks the place');
+  assert.equal(solos(q, 'horn', 9, 14), 0);
   assert.ok(q.some((e) => e.tag === 'reply' && e.inst === 'horn'));
-  assert.ok(count(q, 'bass', 'walk', 14, 20) >= 5);
+});
+
+const hand = (played, from, to) => played.filter((e) => e.tag === 'hand' && e.beat >= from && e.beat < to);
+
+test('bass: a key held down walks on from there; a tap is one note; another key moves it', () => {
+  let solo = 0;
+  for (let seed = 0; seed < 20; seed++) {
+    const p = run(at('bass', seed), 0, 24, { ...note(4, 0.3, 4), ...note(8, 6, 2), ...note(14.1, 5.9, 14) });
+    assert.equal(hand(p, 0, 8.3).length, 0, 'a tap');
+    const low = hand(p, 8, 14.1).filter((e) => e.beat % 1 < 0.01), high = hand(p, 15, 20).filter((e) => e.beat % 1 < 0.01);
+    assert.equal(low.length, 6);
+    assert.equal(high.length, 5);
+    const mean = (l) => l.reduce((x, e) => x + e.midis[0], 0) / l.length;
+    assert.ok(mean(high) > mean(low) + 8, `${mean(low)} and ${mean(high)}`);
+    assert.equal(hand(p, 20.3, 24).length, 0, 'and stops with the key');
+    assert.equal(count(p, 'bass', 'walk', 8.1, 20), 0, 'one bass, not two');
+    solo += solos(p, 'horn', 8, 20) + solos(p, 'piano', 8, 20);
+  }
+  assert.ok(solo > 100, `somebody solos on it: ${solo}`);
+});
+
+test('bass: a note played off and held stays, and the piano makes sense of it', () => {
+  const b = at('bass');
+  const p = run(b, 64, 69, note(64.5, 3, 8, true));
+  assert.equal(hand(p, 64, 69).length, 0);
+  assert.ok(b.takeNews().includes('reharmonise'));
+});
+
+test('bass: on a strong beat the note is one of the chord', () => {
+  for (let step = 0; step < KEY_STEPS; step++) {
+    const b = at('bass');
+    run(b, 0, 4);
+    assert.ok(isChordTone(b.chordAt(4.1), b.userOn(4.1, step)));
+    b.userOff(4.2);
+    assert.equal(b.userOn(4.5, step), noteAt(b.chordAt(4.5), step) - 24, 'in between, as written on the key');
+  }
+});
+
+test('drums: held keys keep their places, together, until they are let go', () => {
+  const b = at('drums');
+  const keys = ['kick', 'snare', 'ride'].map((h) => KIT.indexOf(h));
+  const p = run(b, 0, 24, Object.fromEntries(keys.flatMap((k, i) => [[8 + i * 0.01, (x, n) => x.userOn(n, k, false, k)], [16.1 + i * 0.01, (x, n) => x.userOff(n, k)]])));
+  const beats = (hit) => hand(p, 12, 16).filter((e) => e.hit === hit).map((e) => Math.floor(e.beat - 12 + 0.01));
+  assert.deepEqual(beats('kick'), [0, 2]);
+  assert.deepEqual(beats('snare'), [1, 3]);
+  assert.deepEqual(beats('ride'), [0, 1, 1, 2, 3, 3]);
+  assert.equal(hand(p, 16.4, 24).length, 0);
+  assert.equal(b.leader(15) === 'drums', false);
 });
 
 test('no two drum keys are the same', () => {

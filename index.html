@@ -18,11 +18,7 @@
   * { box-sizing: border-box; }
   body { margin: 0; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; background: var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .2 0 0 0 0 .3 0 0 0 0 .25 0 0 0 .2 -.07'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)'/%3E%3C/svg%3E"); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
   #stage { flex: 1; min-height: 0; width: 100%; display: block; }
-  #words { height: 52px; display: grid; place-items: center; text-align: center; padding: 0 20px; }
-  #words > * { grid-area: 1 / 1; transition: opacity .6s; }
-  #say { opacity: 0; } #say.on { opacity: 1; }
-  #hint.gone { opacity: 0; }
-  #keys { display: flex; gap: 6px; align-items: flex-end; height: 132px; padding: 0 24px; width: 100%; max-width: 1200px; margin: 0 auto; touch-action: none; cursor: pointer; }
+  #keys { display: flex; gap: 6px; align-items: flex-end; height: 132px; padding: 0 24px; width: 100%; max-width: 1200px; margin: 10px auto 12px; touch-action: none; cursor: pointer; }
   .key { flex: 1; min-width: 0; height: calc(84px + 48px * var(--rise)); border: 1.5px solid var(--ink); border-radius: var(--wobble); background: var(--card); display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0 7px; transition: background .25s; }
   .note { margin-bottom: auto; font-size: 17px; font-weight: 600; line-height: 1.2; }
   .kit .note { width: min-content; font-size: 13px; line-height: 1.2; padding: 2px 3px 0; text-align: center; }
@@ -47,10 +43,7 @@
   @keyframes beat { 0%, 60%, 100% { scale: 1; } 12% { scale: 1.18; } }
   #keys, footer { transition: opacity .5s, translate .5s cubic-bezier(.2, .9, .3, 1.15); }
   :root:not([data-playing]) :is(#keys, footer) { opacity: 0; translate: 0 60px; pointer-events: none; }
-  :root:not([data-playing]) #words { visibility: hidden; }
   :root[data-playing] #intro { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .4s, visibility 0s .4s; }
-  #count { font: 700 34px/1 ui-rounded, system-ui, sans-serif; }
-  :root[data-counting] #hint { opacity: 0; transition: none; }
   @media (prefers-reduced-motion: reduce) { #keys, footer { transition: opacity .5s; translate: none !important; } #begin svg { animation: none; } }
   /* Colour on a key always means an instrument, so the notes to land on have none: they are solid. The others only pass by: an outline, and fainter. */
   #keys:not(.kit) .key:not(.home, .down) { background: transparent; border-color: color-mix(in srgb, var(--ink) 35%, transparent); }
@@ -60,32 +53,161 @@
   .key.down { color: var(--on); background: var(--who, var(--horn)); transition: none; }
   .key.other { color: var(--ink); background: color-mix(in srgb, var(--who) 42%, var(--card)); }
   :root[data-theme="dark"] .key.other { background: color-mix(in srgb, var(--who) 38%, var(--card)); }
+  /* A low window: the keys give some of their height to the band. */
+  @media (max-height: 760px) { #keys { height: 110px; } .key { height: calc(76px + 34px * var(--rise)); } #intro { height: 204px; } }
+  @media (max-height: 620px) { #keys { height: 94px; margin-bottom: 8px; } .key { height: calc(70px + 24px * var(--rise)); padding: 4px 0 4px; } #intro { height: 176px; padding-bottom: 16px; } }
   footer { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; padding: 10px 24px 14px; font-size: 13px; }
   footer > :nth-child(2) { grid-column: 2; text-align: center; }
-  footer > button { grid-column: 3; justify-self: end; }
-  @media (max-width: 600px) { .key kbd { display: none; } #keys { gap: 3px; padding: 0 10px; } .note { font-size: 12px; } .kit .note { width: auto; white-space: nowrap; writing-mode: vertical-rl; font-size: 11px; line-height: 1; padding-top: 4px; } #words { height: 80px; } }
+  @media (max-width: 600px) { .key kbd { display: none; } #keys { gap: 3px; padding: 0 10px; } .note { font-size: 12px; } .kit .note { width: auto; white-space: nowrap; writing-mode: vertical-rl; font-size: 11px; line-height: 1; padding-top: 4px; } #now { right: 20px; } #now #say { max-width: none; } }
   button { font: inherit; color: inherit; background: none; border: 0; border-radius: 8px; padding: 0; cursor: pointer; }
   #sound { position: fixed; top: 20px; right: 24px; display: flex; align-items: center; gap: 12px; }
   #speaker { display: block; border-radius: 12px; }
-  #speaker svg { display: block; width: 44px; height: 44px; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; stroke: var(--ink); }
-  #speaker .box { fill: var(--horn); stroke: var(--ink); stroke-width: 1.8; }
-  #speaker .wave, #speaker .cross { opacity: 0; transition: opacity .15s; }
-  #speaker:not([data-waves="0"]) .w1, #speaker:is([data-waves="2"], [data-waves="3"]) .w2, #speaker[data-waves="3"] .w3, #speaker[data-waves="0"] .cross { opacity: 1; }
-  #speaker .cross { stroke: var(--red); }
-  #speaker[data-waves="0"] .box { opacity: .55; }
+  #speaker svg { width: 44px; height: 44px; }
+  #mute svg { width: 30px; height: 30px; margin: -5px 0; }
+  .speaker svg { display: block; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; stroke: var(--ink); }
+  .speaker .box { fill: var(--horn); stroke: var(--ink); stroke-width: 1.8; }
+  .speaker .wave, .speaker .cross { opacity: 0; transition: opacity .15s; }
+  .speaker:not([data-waves="0"]) .w1, .speaker:is([data-waves="2"], [data-waves="3"]) .w2, .speaker[data-waves="3"] .w3, .speaker[data-waves="0"] .cross { opacity: 1; }
+  .speaker .cross { stroke: var(--red); }
+  .speaker[data-waves="0"] .box { opacity: .55; }
   #theme svg { display: block; width: 36px; height: 36px; fill: var(--horn); stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   :root[data-theme="light"] .sun, :root[data-theme="dark"] .moon { display: none; }
   #volume { appearance: none; -webkit-appearance: none; width: 110px; height: 20px; margin: 0; background: linear-gradient(var(--ink) 0 0) left / calc(9px + (100% - 18px) * var(--at)) 6px no-repeat, linear-gradient(color-mix(in srgb, var(--ink) 25%, var(--paper)) 0 0) center / 100% 6px no-repeat; border-radius: 99px; cursor: pointer; opacity: 0; transition: opacity .2s; }
   #sound:hover #volume, #volume:focus-visible { opacity: 1; }
   #volume::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--card); border: 1.5px solid var(--ink); }
   #volume::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--card); border: 1.5px solid var(--ink); }
+  #help { position: fixed; top: 20px; left: 22px; }
+  #help svg { display: block; width: 44px; height: 44px; fill: var(--horn); stroke: var(--ink); stroke-width: 1.45; stroke-linecap: round; stroke-linejoin: round; }
+  #help .mark { fill: none; stroke-width: 1.2; }
+  #help span { position: absolute; left: calc(100% + 6px); top: 50%; translate: 0 -50%; white-space: nowrap; opacity: 0; transition: opacity .15s; pointer-events: none; } /* its name, when pointed at */
+  @media (hover: hover) { #help:is(:hover, :focus-visible) span { opacity: 1; } }
+  /* What is playing, and how far along it is: a piece of line for the introduction, one for each time round, and one for the ending. */
+  #now { position: fixed; top: 72px; left: 26px; opacity: 0; transition: opacity .5s; pointer-events: none; }
+  :root[data-playing] #now { opacity: 1; }
+  #now b { display: block; font: 600 20px/1.3 ui-rounded, system-ui, sans-serif; }
+  #now p { margin: 0; font-size: 13px; }
+  /* And what is going on: the count before it starts, then what the band does with your notes. */
+  #now #say { max-width: 250px; margin-top: 10px; font-size: 15px; font-weight: 500; line-height: 1.4; text-wrap: pretty; animation: told .35s ease-out; }
+  @media (min-width: 700px) and (max-width: 1150px) { #now #say { max-width: 192px; } }
+  @media (min-width: 700px) and (max-width: 950px) { #now #say { max-width: 166px; } }
+  #now #say.idle { opacity: .72; font-weight: 400; }
+  #count { margin-top: 10px; font: 700 38px/1 ui-rounded, system-ui, sans-serif; }
+  #count:empty, #say:empty { display: none; }
+  @keyframes told { from { opacity: 0; } }
+  #form { display: flex; gap: 4px; width: 190px; margin: 9px 0 6px; }
+  #form i { flex: 4; height: 6px; border-radius: 4px 3px 5px 3px; background: linear-gradient(var(--ink) 0 0) left / calc(100% * var(--done, 0)) 100% no-repeat, color-mix(in srgb, var(--ink) 20%, var(--paper)); }
+  #form i.end { flex: 1.5; }
+  .tips { display: flex; align-items: center; gap: 24px; }
+  .tips kbd { margin: 0 6px 0 3px; }
+  #clap { justify-self: start; }
+  #mute { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: 4px; font-weight: 500; }
+  #mute kbd { margin: 0; }
+  /* Like everything here that can be clicked, it has a small yellow drawing. The hands meet while the room claps. */
+  #clap { display: flex; align-items: center; gap: 6px; font-weight: 500; touch-action: manipulation; }
+  #clap kbd { margin: 0; }
+  #clap svg { width: 34px; height: 30px; margin: -8px 0 -6px; overflow: visible; fill: var(--horn); stroke: var(--ink); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  #clap .front { transition: transform .12s; }
+  #clap:hover .front { transform: translate(-2px, 1.5px); }
+  #clap .rays { fill: none; opacity: 0; }
+  #clap.on .front { animation: clap .26s infinite; } #clap.on .rays { animation: rays .26s infinite; }
+  @keyframes clap { 0%, 100% { transform: translate(-3.5px, 2.5px); } 45% { transform: translate(2px, -1.5px); } }
+  @keyframes rays { 0%, 100% { opacity: 0; } 45% { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { #clap.on :is(.front, .rays) { animation: none; } #clap.on .rays { opacity: 1; } }
+  :is(#clap, #mute):hover > span { text-decoration: underline; text-underline-offset: 3px; }
+  #how { width: min(820px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 64px); padding: 0 40px 40px; border: 1.5px solid var(--ink); border-radius: 22px 16px 20px 15px / 16px 21px 15px 19px; color: var(--ink); background: var(--card); overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 35%, transparent) transparent; user-select: text; -webkit-user-select: text; }
+  #how:focus { outline: none; }
+  #how::backdrop { background: color-mix(in srgb, var(--paper) 62%, transparent); }
+  #how header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; margin: 0 -40px; padding: 26px 32px 12px 40px; background: var(--card); }
+  #how h2 { margin: 0; font: 600 28px/1.2 ui-rounded, system-ui, sans-serif; }
+  #how h3 { margin: 36px 0 8px; font: 600 19px/1.3 ui-rounded, system-ui, sans-serif; }
+  #how p { margin: 0 0 10px; max-width: 64ch; text-wrap: pretty; }
+  #close svg { display: block; width: 32px; height: 32px; fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; }
+  #how ol { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  #how li b, #how dt, #answers b { display: block; font-weight: 600; }
+  #answers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 24px; }
+  #answers figure { margin: 0; font-size: 14px; line-height: 1.4; }
+  #answers svg { display: block; width: 100%; margin-bottom: 8px; border: 1.2px solid color-mix(in srgb, var(--ink) 35%, transparent); border-radius: var(--wobble); background: var(--paper); }
+  #answers rect { stroke: var(--ink); stroke-width: 1.2; }
+  #answers .then { fill: none; stroke: var(--ink); stroke-width: 1; stroke-dasharray: 2 4; opacity: .5; }
+  #how .legend { margin: 12px 0 0; font-size: 14px; }
+  .legend i { display: inline-block; width: 13px; height: 9px; margin: 0 6px 0 0; border: 1.2px solid var(--ink); border-radius: 5px; } .legend i:not(:first-child) { margin-left: 14px; }
+  .sample { display: inline-block; width: 15px; height: 22px; margin: 0 5px 0 1px; vertical-align: -5px; border: 1.2px solid var(--ink); border-radius: 5px 4px 5px 4px; background: var(--home); }
+  .sample.faint { background: transparent; opacity: .4; }
+  #map { display: grid; grid-template-columns: 22px repeat(var(--bars), 1fr); gap: 5px; align-items: center; max-width: 440px; margin: 14px 0 8px; }
+  #map .part { font-weight: 600; }
+  #map i { height: 18px; border: 1.2px solid color-mix(in srgb, var(--ink) 45%, transparent); border-radius: 6px 5px 7px 5px; }
+  #map i.on { background: var(--ink); border-color: var(--ink); }
+  #where { font-size: 14px; font-variant-numeric: tabular-nums; }
+  #how dl { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 20px 32px; }
+  #how dd { margin: 0; }
+  .try { display: block; margin-top: 2px; opacity: .72; }
+  @media (max-width: 600px) { #how { padding: 0 20px 28px; } #how header { margin: 0 -20px; padding: 20px 14px 10px 20px; } #how ol, #how dl { grid-template-columns: 1fr; gap: 16px; } #answers { grid-template-columns: 1fr 1fr; } }
   button:focus-visible, #volume:focus-visible { outline: 2px solid var(--ink); }
+  /* With little room the drawings say it alone. Their names stay for screen readers. */
+  @media (pointer: coarse), (max-width: 600px) {
+    :is(#clap, #mute) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    #clap, #mute { position: relative; min-width: 44px; min-height: 40px; }
+    #mute { justify-content: end; }
+    footer { padding-top: 4px; padding-bottom: 8px; }
+    #clap svg { width: 41px; height: 36px; } #mute svg { width: 38px; height: 38px; }
+  }
+  @media (max-width: 720px) { .tips .desk, footer kbd { display: none; } }
   @media (pointer: coarse) { kbd, footer kbd, .desk, #volume { display: none; } .touch { display: inline; } }
 </style>
 <canvas id="stage" aria-label="A trumpet, a bass, a piano and drums, playing"></canvas>
+<div id="now"><b id="title"></b><div id="form" aria-hidden="true"></div><p id="phase"></p><div id="count" aria-hidden="true"></div><p id="say" role="status"></p></div>
+<button id="help" aria-label="How it works" aria-haspopup="dialog"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M18 10.5q-6-4.5-14.5-3v19.5q8.5-1.5 14.5 3 6-4.5 14.5-3.2V7.3Q24 6 18 10.5z"/><path class="mark" d="M18 10.5v19.2M7.5 12.8q3.5-.3 6.5 1.2M7.5 17.8q3.5-.3 6.5 1.2M22 14q3-1.5 6.5-1.3M22 19q3-1.5 6.5-1.3"/></svg><span aria-hidden="true">How it works</span></button>
+<dialog id="how" aria-labelledby="how-title" tabindex="-1">
+  <header><h2 id="how-title">How it works</h2><button id="close" aria-label="Close"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 9.5q7 6.5 14 13.5M22.8 9q-7 6.5-13.5 14"/></svg></button></header>
+  <p>There is no backing track. The band makes up its part as it goes, and you are one of the players.</p>
+
+  <h3>What happens when you play</h3>
+  <ol>
+    <li><b>It listens</b>How many notes, how fast, which way they go, and whether the last one sounds settled. When you pause, that was your line.</li>
+    <li><b>It picks an answer</b>There are fourteen kinds. <span id="chooser"></span></li>
+    <li><b>It makes up the notes</b>They come from what you played and the chord of the moment, so they are rarely the same twice.</li>
+  </ol>
+  <div id="answers"></div>
+  <p class="legend"><i style="background: var(--horn-note)"></i>you <i style="background: var(--piano-note)"></i>the band’s answer <i style="background: var(--bass-note)"></i>the bass</p>
+
+  <h3>The line under the band</h3>
+  <p>It shows what your notes do to the music. Nothing is drawn there that did not happen.</p>
+  <dl>
+    <div><dt>Solid notes</dt><dd>You played those. The colour is the instrument’s.</dd></div>
+    <div><dt>Hollow notes</dt><dd>The band made this line from yours, and a dotted thread leads back to it. The words underneath say how.</dd></div>
+    <div><dt>The angel</dt><dd>She is a small decision model. When you stop, she opens her eyes and thinks: which of the fourteen ways to answer? A line with her halo over it is her choice. Without one, the band chose by its own rules. She writes no notes: the band does.</dd></div>
+    <div><dt>A thin line</dt><dd>The band is playing something of its own.</dd></div>
+    <div><dt>A crooked note, then blue</dt><dd>You played a note off the scale. Where the blue begins, the piano changed the chord to fit it.</dd></div>
+    <div><dt>Marks along the bottom</dt><dd>At the bass and the drums, each note of yours is one. When the floor jumps under somebody, they came in together with you.</dd></div>
+  </dl>
+
+  <h3>Which keys to press</h3>
+  <p><span class="sample"></span>Solid keys belong to the chord that is playing: good places to stop. <span class="sample faint"></span>Faint keys are good on the way there. The chords keep moving, so the keys change with them.</p>
+  <p class="desk">Hold Shift to step outside on purpose. Jazz players do it all the time, and then find their way back.</p>
+
+  <h3>The map everybody shares</h3>
+  <p>How can people who never rehearsed play together? They agree on a set of chords, and go round and round them. Each time round is called a chorus. What they play on top is new every time.</p>
+  <p>The band is playing: <b id="tune"></b></p>
+  <div id="map" aria-hidden="true"></div>
+  <p id="where"></p>
+  <p id="about"></p>
+
+  <h3>Words to try out</h3>
+  <dl>
+    <div><dt>Swing</dt><dd>Two notes in a beat are not even: the first is longer. A bossa nova is the one tune here without it. <span class="try">Listen to the cymbal.</span></dd></div>
+    <div><dt>Solo</dt><dd>One player makes up a melody, and the others hold it up. <span class="try">Stop for a while, and everyone gets a turn.</span></dd></div>
+    <div><dt>Trading</dt><dd>Taking turns, a line each, like a conversation. <span class="try">Play something short, let the band answer, and go again.</span></dd></div>
+    <div><dt>Walking bass</dt><dd>One note to every beat, strolling from chord to chord. <span class="try">Sit at the bass and hold a key down. Then try another, higher or lower.</span></dd></div>
+    <div><dt>Applause</dt><dd>At a jazz concert you clap in the middle of a tune, when a solo was good. <span class="try"><span class="desk">Press Enter.</span><span class="touch">Tap Applaud at the bottom.</span> The room claps with you, and the band plays up.</span></dd></div>
+    <div><dt>Keeping time</dt><dd>What a drummer does most of the evening: the cymbal, and a little of everything else. <span class="try">Sit at the drums. Hold the ride, the snare and the kick together.</span></dd></div>
+    <div><dt>Comping</dt><dd>Short chords that keep a soloist company. <span class="try">Sit at the piano and press three keys at once.</span></dd></div>
+    <div><dt>Tag</dt><dd>The last few chords once more, to say that this is the end. <span class="try">Watch the line at the top left reach its last part.</span></dd></div>
+    <div><dt>Reharmonizing</dt><dd>Changing the chord under a note, so that the note sounds meant. <span class="try desk">Hold Shift, and keep one note down.</span></dd></div>
+  </dl>
+</dialog>
 <div id="sound">
   <input id="volume" type="range" min="0" max="1" step="0.01" aria-label="Volume">
-  <button id="speaker" data-waves="0"><svg viewBox="0 0 44 44" aria-hidden="true">
+  <button id="speaker" class="speaker" data-waves="0"><svg viewBox="0 0 44 44" aria-hidden="true">
     <path class="box" d="M5 17.5q0-2.5 2.5-2.5h5l7.5-6.5q3-2.5 3 1.5v24q0 4-3 1.5l-7.5-6.5h-5q-2.5 0-2.5-2.5z"/>
     <path class="wave w1" d="M28 17.5q3 4.5 0 9"/><path class="wave w2" d="M33 13.5q6 8.5 0 17"/><path class="wave w3" d="M38 9.5q9 12.5 0 25"/>
     <path class="cross" d="M29.5 17.5l9 9m0-9l-9 9"/>
@@ -95,13 +217,12 @@
     <g class="sun"><path d="M18 11q7 .5 7 7-.5 7-7 7.5-7-.5-7.5-7.5.5-6.5 7.5-7z"/><path d="M18 3v3M18 30v3M3 18h3.5M30 18h3M7.5 7.5l2 2M26.5 27l2 2M28.5 7.5l-2 2M9.5 26.5l-2 2"/></g>
   </svg></button>
 </div>
-<div id="words"><div id="hint"><span class="desk">Press any letter key, or</span> <span class="tap">tap the keys below to join in</span></div><div id="count" aria-hidden="true"></div><div id="say" role="status"></div></div>
 <div id="intro">
   <blockquote>Life is a lot like jazz. It’s best when you improvise.</blockquote>
   <cite>George Gershwin</cite>
   <button id="begin"><svg viewBox="0 0 26 26" aria-hidden="true"><path d="M7 4.5C12 7 17 10 21.5 13.2 17 16.5 12 19.5 7.5 21.8 6.8 16 6.7 10 7 4.5Z"/></svg><span id="start"><span class="desk">Press any key, or click anywhere, to start</span><span class="touch">Tap anywhere to start</span></span></button>
 </div>
 <div id="keys"></div>
-<footer><span class="desk"><kbd data-code="Shift">Shift</kbd><span id="shift">Play a little off</span></span><span>Further right is higher</span><button id="mute" aria-keyshortcuts="Space"><kbd data-code="Space">Space</kbd><span>Mute</span></button></footer>
+<footer><button id="clap" aria-keyshortcuts="Enter"><kbd data-code="Enter">Enter</kbd><svg viewBox="0 0 34 30" aria-hidden="true"><path class="rays" d="M4.5 9.5L1.8 7.8M8.5 5L7.3 2M14 3.6L14.5 .6"/><g class="back"><g transform="translate(12.5 3.5) rotate(-8)"><path d="M4 20.5C2.6 17 2 13 2.2 8.800q.2-2 1.8-1.9 1.6.2 1.7 2.100l.3 1.5.2-5.500q.2-2 1.9-2 1.7.1 1.8 2.100l.1 4.6.6-4.900q.3-1.9 1.9-1.7 1.6.3 1.5 2.200l-.3 5.400q2.6-3.2 4.2-2 1.2 1.1-.4 3.3-1.9 3-3.5 6.6-1.6 3.2-5.2 3.2-3.2 0-4.6-2.100z"/></g></g><g class="front"><g transform="translate(4 9) rotate(-22 9 12)"><path d="M4 20.5C2.6 17 2 13 2.2 8.800q.2-2 1.8-1.9 1.6.2 1.7 2.100l.3 1.5.2-5.500q.2-2 1.9-2 1.7.1 1.8 2.100l.1 4.6.6-4.900q.3-1.9 1.9-1.7 1.6.3 1.5 2.200l-.3 5.400q2.6-3.2 4.2-2 1.2 1.1-.4 3.3-1.9 3-3.5 6.6-1.6 3.2-5.2 3.2-3.2 0-4.6-2.100z"/></g></g></svg><span>Applaud</span></button><span class="tips"><span id="tip">Further right is higher</span><span class="desk">Hold <kbd data-code="Shift">Shift</kbd><span id="shift">to play a little off</span></span></span><button id="mute" class="speaker" data-waves="3" aria-keyshortcuts="Space"><kbd data-code="Space">Space</kbd><svg viewBox="0 0 44 44" aria-hidden="true"><path class="box" d="M5 17.5q0-2.5 2.5-2.5h5l7.5-6.5q3-2.5 3 1.5v24q0 4-3 1.5l-7.5-6.5h-5q-2.5 0-2.5-2.5z"/><path class="wave w1" d="M28 17.5q3 4.5 0 9"/><path class="wave w2" d="M33 13.5q6 8.5 0 17"/><path class="wave w3" d="M38 9.5q9 12.5 0 25"/><path class="cross" d="M29.5 17.5l9 9m0-9l-9 9"/></svg><span>Mute</span></button></footer>
 <script type="module" src="src/main.js"></script>
 </html>

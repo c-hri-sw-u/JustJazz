@@ -18,8 +18,11 @@ There is nothing to install beyond Node and Python 3, which serves the page.
 - Hold Shift to play a note a little off on purpose. Keep holding it and the piano changes the chord to fit. At the drums, Shift hits harder.
 - The keys go down for the band too, in the colour of whoever plays: its answers and solos, and everything on the instrument you sit at.
 - Click an instrument, or press 1 to 4, to sit at it: trumpet, bass, piano, drums.
+- The book at the top left explains the band, the keys and a few words of jazz, with a map of the tune that follows the music.
 - The moon at the top right turns the paper dark, and the sun turns it light. Until you choose, it follows your system.
 - Space mutes the sound and brings it back; the up and down arrows change the volume. The speaker at the top right shows both, and has a slider when you point at it.
+- The band plays a set: a swing tune, a blues, a ballad and a bossa nova, shuffled, each time in another key, at another speed, and with another way in and out. The name at the top left says which it is; the line under it has a piece for the introduction, one for each time round the chords, and one for the ending. Then the room claps, and the next one starts. Add `?tune=blues` (or `rhythm`, `ballad`, `bossa`) to the address to begin with that one.
+- Press Enter, or click *Applaud* at the bottom left, to applaud, and the whole room claps with you. The band hears it and plays up.
 - Stop, and the band answers. Stay quiet, and it plays by itself, with a solo for everyone.
 
 Leading and backing are roles, not instruments, and how you play says which you want:
@@ -28,25 +31,49 @@ Leading and backing are roles, not instruments, and how you play says which you 
 |---|---|---|
 | Trumpet | play anything | (never) |
 | Piano | play single notes | play chords |
-| Bass | play freely | play one steady note to each beat |
-| Drums | play a burst | keep time |
+| Bass | play fast, for a while | play anything else, or hold a key |
+| Drums | play fast, for a while | play anything else, or hold a key |
+
+The bass and the drums are hard to play alone, so there a key held down goes on by itself, in time. The bass walks from that note and stays near it; each drum has its own place in the bar, and a few held together make a beat. A tap is still one note. The band keeps playing underneath, quietly, even when you solo, and a bass note on a strong beat lands on the chord.
 
 ## Where things are
 
 | File | What it does |
 |---|---|
 | `src/music.js` | Harmony: which notes fit, and which chord an odd note should get |
-| `src/tune.js` | The tune: its chord changes, tempo and swing |
-| `src/band.js` | How the band listens and answers. `choose()` picks the kind of answer; a small model could take it over later |
+| `src/tune.js` | The tunes: their chords, speed, feel and ending, and the order they come in |
+| `src/band.js` | How the band listens and answers. It never waits for anybody |
+| `src/moves.js` | The fourteen ways to answer and the parts to play alone, each with words for a model and a weight for the rules |
+| `src/slip.js` | What a decision model is told: the phrase, the music, the exchange so far, the visitor's habits |
+| `src/decider.js` | Asks the model, and gives up quietly |
+| `serve.py` | Serves the page, and passes questions on with the key |
+| `tools/compare.js` | Puts the same situations to several models |
 | `src/audio.js` | Sound: trumpet, piano and bass are samples, drums are synthetic |
+| `src/crowd.js` | The room, cheering and clapping: recordings in `assets`, in turn |
 | `src/stage.js` | The four instruments, how they move, and which one a click lands on |
 | `src/crayon.js` | The crayon they are drawn with, after the pictures in `docs/style-ref` |
+| `src/angel.js` | The angel at the start of that line, who is the decision model: at rest, or thinking |
+| `src/captions.js` | The words under the name of the tune: what the band makes of your notes, and what musicians call it |
+| `src/talk.js` | The line under the band: what the visitor played, and what the band made of it |
+| `src/how.js` | The window that explains it |
 | `src/main.js` | The clock and the keyboard, and what connects the rest |
 
 Three numbers at the top of `src/band.js` shape most of the feel, all in beats: how much quiet ends a phrase (`PHRASE_GAP`), how long before the band plays by itself (`IDLE_BEATS`), and how long an odd note is held before it gets a new chord (`HELD_ODD`).
 
 The samples (FluidR3) load from `gleitz.github.io/midi-js-soundfonts` when the page opens. Without a network, a synthetic tone stands in.
 
+## The decision model
+
+Optional: without it, rules choose. With it, a small model chooses how to answer each phrase and who solos next. It picks from a list and writes no notes, so it cannot play a wrong one.
+
+1. Copy `.env.example` to `.env.local` and put an [OpenRouter](https://openrouter.ai) key in it. Git ignores the file, and the server never hands it out.
+2. `npm start`, and reload the page. Add `?rules` to the address to play without the model.
+3. `npm run compare` shows how fast several models are from here, and what they choose.
+
+It is asked a quarter of a beat after the visitor's last note, while the band is still waiting to see whether they go on. Who plays next is asked only within a minute of the visitor's last note, and nothing is asked while the sound is off: left on in the background, it costs nothing. If no answer is there when the phrase counts as over, the rules choose, so a slow network changes nothing. In the browser's console, `justJazz.decider.log` lists what was asked, what came back and how long it took; `justJazz.band.answers` says who chose each answer.
+
+This works on your own computer only. Putting it on the web needs a server with a limit on how much each visitor can use.
+
 ## Not built yet
 
-Humming, any model, and more than one tune.
+Humming.

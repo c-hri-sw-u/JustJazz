@@ -3,23 +3,27 @@
 
 import { Crayon, curve, line, oval, hatch } from './crayon.js';
 
-const W = 1600, H = 760;
+const W = 1600;
 const SLOT = W / 4; // everyone has the same room, and fills about 330 of it
 const FLOOR = 632;
+// The most they take up: the bass's head when it steps forward, and the scribble on the floor.
+const TOP = -46, BOTTOM = 662;
 // Two papers. `ink` draws every line; `card` is bare paper inside a drawing, `ivory` the
 // piano's keys, `solid` what is black on the instrument whatever the line is.
 const PAPERS = {
   light: {
-    ink: '#1f5147', card: '#f7f6ee', ivory: '#f7f6ee', solid: '#1f5147', lit: '#f7d56b', onColour: '#1f5147',
+    paper: '#eaece3', ink: '#1f5147', card: '#f7f6ee', ivory: '#f7f6ee', solid: '#1f5147', lit: '#f7d56b', onColour: '#1f5147',
     horn: '#f7d56b', bass: '#ef9a76', piano: '#86c1c6', drums: '#f2b5b0', wood: '#d9a088', shadow: '#c9cfc1',
     // What flies out of them, and their colour on the keys:
     flying: { horn: '#f2cb62', bass: '#f2aa8d', piano: '#92c9ca', drums: '#f1b7b5' }, brush: '#d8683f',
+    second: { horn: '#e9915a', bass: '#f7d56b', piano: '#f7f6ee', drums: '#e2806c' }, // in their flowers
     keys: { horn: '#f7d56b', bass: '#ef9a76', piano: '#86c1c6', drums: '#f2b5b0' },
   },
   dark: {
-    ink: '#ece6d3', card: '#263936', ivory: '#ece6d3', solid: '#0f1a18', lit: '#f0bf48', onColour: '#14211f',
+    paper: '#1c2927', ink: '#ece6d3', card: '#263936', ivory: '#ece6d3', solid: '#0f1a18', lit: '#f0bf48', onColour: '#14211f',
     horn: '#ab7c1c', bass: '#a24f35', piano: '#2c6a72', drums: '#9b555d', wood: '#704638', shadow: '#33473f',
     flying: { horn: '#f5dd9c', bass: '#f5bda4', piano: '#aedddd', drums: '#f3cacb' }, brush: '#ee8a5f',
+    second: { horn: '#e08a3c', bass: '#d9643a', piano: '#3b858d', drums: '#c9606e' },
     keys: { horn: '#f0bf48', bass: '#ee8a5f', piano: '#74c3c6', drums: '#eb9ea1' },
   },
 };
@@ -41,6 +45,28 @@ const SHAPES = {
   heart: [...curve([[0, -0.42], [0.28, -0.82], [0.72, -0.86], [0.98, -0.46], [0.82, 0.06], [0.42, 0.52], [0, 0.92]]),
     ...curve([[0, 0.92], [-0.42, 0.52], [-0.82, 0.06], [-0.98, -0.46], [-0.72, -0.86], [-0.28, -0.82], [0, -0.42]])],
 };
+// Flowers, for applause: even petals around a middle, and nothing else. `edge` is half of a
+// petal, as [how far out, how far to the side].
+const flower = (petals, edge, eye) => {
+  const petal = [...edge.map(([o, w]) => [o, -w]), ...edge.slice(0, -1).reverse()];
+  return {
+    eye,
+    petals: curve(Array.from({ length: petals }, (_, k) => {
+      const a = (k / petals) * Math.PI * 2, c = Math.cos(a), n = Math.sin(a);
+      return petal.map(([out, side]) => [n * out + c * side, n * side - c * out]);
+    }).flat(), true),
+  };
+};
+const FLOWERS = {
+  round: flower(5, [[0.3, 0.2], [0.55, 0.36], [0.85, 0.3], [1, 0]], 0.27),
+  daisy: flower(8, [[0.36, 0.13], [0.62, 0.21], [0.88, 0.17], [1, 0]], 0.3),
+};
+// A hand. Two of them clap, placed as on the Applaud button.
+const HAND = 'M4 20.5C2.6 17 2 13 2.2 8.800q.2-2 1.8-1.9 1.6.2 1.7 2.100l.3 1.5.2-5.500q.2-2 1.9-2 1.7.1 1.8 2.100l.1 4.6.6-4.900q.3-1.9 1.9-1.7 1.6.3 1.5 2.200l-.3 5.400q2.6-3.2 4.2-2 1.2 1.1-.4 3.3-1.9 3-3.5 6.6-1.6 3.2-5.2 3.2-3.2 0-4.6-2.100z';
+// Everybody claps: the yellow of the button, and skin from light to dark.
+// The hand behind is a shade darker, which is all that tells the two apart.
+const SKINS = [['#f5cf62', '#e3b443'], ['#f6d3b3', '#e6b994'], ['#c48758', '#a96f43'], ['#7a4f38', '#5f3a27']];
+let hand; // made when it is first drawn
 const KINDS = ['note', 'note', 'note', 'star', 'star', 'sparkle', 'sparkle', 'heart'];
 // Where a brush lands for each, and the hand that would rather play it. The kick is
 // missing because a foot plays it.
@@ -51,7 +77,44 @@ const REACH = {
   ride: [100, -306, 1], bell: [112, -312, 1], crash: [140, -300, 1], splash: [76, -308, 1],
 };
 const REST = ['snare', 'ride'];
-const KEYCAP_Y = 712;
+const SEAT = 36; // how tall the sign under each is, with words of 18
+const SMALLEST = 14; // but never with words smaller than this, in pixels on the page
+
+/** How large to draw on a page of this size, and where: everything fits, whoever steps forward. */
+export function layout(width, height) {
+  const tall = BOTTOM - TOP;
+  let scale = Math.min(width / W, height / (tall + 34 + SEAT));
+  let sign = 1, gap = 30;
+  if (scale * 18 < SMALLEST) { // the sign stops shrinking, and the band makes room for it
+    const fixed = (SEAT * SMALLEST) / 18 + 8;
+    scale = Math.max(0.01, Math.min(width / W, (height - fixed) / tall));
+    sign = SMALLEST / (18 * scale);
+    gap = 4 / scale;
+  }
+  const all = (tall + gap + SEAT * sign + 4) * scale;
+  return { scale, sign, seat: BOTTOM + gap + (SEAT * sign) / 2, left: (width - W * scale) / 2, top: (height - all) / 2 - TOP * scale };
+}
+/** The same, with the trumpet kept clear of the words at the top left: further right, or smaller. */
+export function beside(width, height) {
+  const fit = layout(width, height);
+  if (width < 700 || fit.top + 249 * fit.scale > 205) return fit; // it is below them
+  const left = Math.max(fit.left, Math.min(285 - 20 * fit.scale, width - W * fit.scale - 4));
+  if (left + 30 * fit.scale >= 190) return { ...fit, left };
+  const less = layout(width - 180, height);
+  return { ...less, left: less.left + 180 };
+}
+/**
+ * The strip of paper for the conversation (talk.js), along the bottom. A high page has room
+ * to spare for it, the band gives up some on others, and on a low one it passes behind them.
+ */
+export function strip(width, height) {
+  if (height < 320) return { left: 0, top: Math.min(120, height * 0.3), width, height: height * 0.86 - Math.min(120, height * 0.3), behind: true };
+  // On a narrow page the band stands below the name of the tune, not beside it.
+  const above = width < 700 ? Math.max(0, Math.min(184, (height - 230) * 0.74)) : 0;
+  const spare = height - above - (width / W) * (BOTTOM - TOP + 34 + SEAT) - 30;
+  const tall = Math.round(Math.max(Math.min(170, height * 0.25), Math.min(220, spare)));
+  return { left: 0, top: height - tall, width, height: tall, above, behind: false };
+}
 /** Each player's colour, on the stage and on the keys. */
 export const COLOUR = { ...C.keys };
 /** Where each stands: the middle of its slot, on the floor. */
@@ -72,17 +135,37 @@ export class Stage {
     this.piano = { hit: 0, keys: new Map() };
     this.drums = { ride: 0, snare: 0, kick: 0, hat: 0, crash: 0, sweep: 0, tom: 0, floor: 0, rim: 0 };
     this.brushes = REST.map((h) => ({ x: REACH[h][0], y: REACH[h][1], to: REACH[h], hit: 0, sweep: 0, at: -9 }));
+    this.bounce = { horn: 0, bass: 0, piano: 0, drums: 0 }; // the floor under each
+    this.talk = null; // the conversation, drawn along the bottom once there is one
+    this.room = 0; // how far the band has moved up for it: 0 to 1
     this.seats = false; // shown once the music has started
     this.mine = 'horn';
     this.capped = matchMedia('(pointer: coarse)').matches === false; // number keys are only for keyboards
     const fit = () => {
-      const r = Math.min(devicePixelRatio || 1, 2);
-      canvas.width = canvas.clientWidth * r;
-      canvas.height = canvas.clientHeight * r;
+      this.ratio = Math.min(devicePixelRatio || 1, 2);
+      canvas.width = canvas.clientWidth * this.ratio;
+      canvas.height = canvas.clientHeight * this.ratio;
+      this.arrange();
     };
     fit();
-    addEventListener('resize', fit);
+    new ResizeObserver(fit).observe(canvas);
   }
+
+  arrange() {
+    const { clientWidth: w, clientHeight: h } = this.canvas;
+    this.strip = strip(w, h);
+    const above = (this.strip.above ?? 0) * this.room;
+    const tall = this.strip.behind ? h : h - above - this.strip.height * this.room;
+    this.fit = layout(w, tall);
+    if (this.room) { // slides there as the music starts
+      const { left, scale, ...rest } = beside(w, tall), by = (a, b) => a + (b - a) * this.room;
+      this.fit = { ...rest, left: by(this.fit.left, left), scale: by(this.fit.scale, scale) };
+    }
+    this.fit.top += above;
+  }
+
+  /** They played together with the visitor: the floor under them jumps, in the visitor's colour. */
+  together(inst) { if (!this.calm) this.bounce[inst] = 1; }
 
   /** 'light' or 'dark': the paper, and everything drawn on it. */
   paper(name) {
@@ -136,11 +219,24 @@ export class Stage {
   /** The instrument at a point on the page, if there is one. */
   at(x, y) {
     const r = this.canvas.getBoundingClientRect();
-    const s = Math.min(r.width / W, r.height / H);
-    const sx = (x - r.left - (r.width - W * s) / 2) / s;
-    const sy = (y - r.top - (r.height - H * s) / 2) / s;
-    if (sy < 20 || sy > H) return null;
+    const { scale, sign, seat, left, top } = this.fit;
+    const sx = (x - r.left - left) / scale, sy = (y - r.top - top) / scale;
+    if (sy < 20 || sy > seat + SEAT * sign) return null;
     return Object.keys(PLACES)[Math.floor(sx / SLOT)] ?? null;
+  }
+
+  /** Something thrown to the band, from anywhere in the room: hearts, flowers and hands. */
+  toss() {
+    const all = Object.keys(C.flying);
+    const flowers = Object.keys(FLOWERS);
+    const kind = ['heart', 'hands', flowers[Math.floor(Math.random() * flowers.length)]][Math.floor(Math.random() * 3)];
+    const inst = all[Math.floor(Math.random() * all.length)];
+    const skin = SKINS[Math.floor(Math.random() * SKINS.length)];
+    this.bits.push({
+      x: Math.random() * W, y: FLOOR + 100, kind, life: 1, turn: Math.random() - 0.5,
+      vx: (Math.random() - 0.5) * 120, vy: -170 - Math.random() * 190, size: (24 + Math.random() * 20) * ({ heart: 1, hands: 1.7 }[kind] ?? 1.25), inst, skin, colour: C.flying[inst],
+    });
+    if (this.bits.length > 80) this.bits.shift();
   }
 
   spit(inst) {
@@ -156,7 +252,7 @@ export class Stage {
     if (this.bits.length > 80) this.bits.shift();
   }
 
-  frame(now, dt, leader) {
+  frame(now, dt, leader, beat) {
     const { g, canvas, horn, calm } = this;
     const ease = (from, to, speed) => from + (to - from) * (1 - Math.exp(-speed * dt));
     const on = now < horn.until;
@@ -175,15 +271,21 @@ export class Stage {
       b.hit = ease(b.hit, 0, 8);
       b.sweep = ease(b.sweep, 0, 2.5);
     });
+    for (const k in this.bounce) this.bounce[k] = ease(this.bounce[k], 0, 6);
+    if (this.seats && this.room < 1) { this.room = this.calm || this.room > 0.995 ? 1 : ease(this.room, 1, 4); this.arrange(); }
     for (const k in this.drums) this.drums[k] = ease(this.drums[k], 0, k === 'crash' ? 2 : 9);
     for (const [m, until] of this.piano.keys) if (now > until) this.piano.keys.delete(m);
 
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, canvas.width, canvas.height);
     this.crayon.begin(now, calm);
-    const s = Math.min(canvas.width / W, canvas.height / H);
-    g.setTransform(s, 0, 0, s, (canvas.width - W * s) / 2, (canvas.height - H * s) / 2);
     g.lineCap = g.lineJoin = 'round';
+    if (this.seats && this.talk) {
+      g.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
+      this.talk.draw(g, this.crayon, { colour: COLOUR, ink: C.ink, paper: C.paper }, this.strip, beat, dt, this.calm);
+    }
+    const { scale, left, top } = this.fit, s = scale * this.ratio;
+    g.setTransform(s, 0, 0, s, left * this.ratio, top * this.ratio);
 
     for (const inst of Object.keys(PLACES)) {
       // Whoever has the floor steps forward; with nobody, all stand level.
@@ -206,13 +308,19 @@ export class Stage {
     const { g, size, crayon } = this;
     const front = Math.max(0, Math.min(1, (size[inst] - 1) * 9));
     const half = 165 * size[inst];
+    const jump = this.bounce[inst];
     const zigzag = [];
     for (let i = 0; i <= 22; i++) {
       const u = (i / 22) * 2 - 1;
-      const tall = Math.sqrt(1 - u * u * 0.92) * 17;
+      const tall = Math.sqrt(1 - u * u * 0.92) * 17 * (1 + jump * 0.7);
       zigzag.push([x + u * half + (i % 2 ? 9 : -9), y + 4 + (i % 2 ? tall : -tall)]);
     }
     crayon.draw(line(zigzag), 8, C.shadow);
+    if (jump > 0.03) {
+      g.globalAlpha = Math.min(1, jump * 1.3);
+      crayon.draw(line(zigzag.map(([a, b]) => [a - 3, b - 2])), 9, COLOUR[this.mine]);
+      g.globalAlpha = 1;
+    }
     if (front > 0.02) {
       g.globalAlpha = front;
       crayon.draw(line(zigzag.map(([a, b]) => [a + 5, b + 3])), 9, COLOUR[inst]);
@@ -226,14 +334,19 @@ export class Stage {
     const mine = inst === this.mine;
     const text = mine ? 'You' : this.capped ? String(Object.keys(PLACES).indexOf(inst) + 1) : '';
     if (!text) return;
-    const w = mine ? 37 : 20, h = 18, y = KEYCAP_Y;
-    const box = curve([[-w, -h + 5], [-w + 6, -h], [w - 6, -h - 1], [w, -h + 6], [w + 1, h - 5], [w - 6, h], [-w + 5, h + 1], [-w - 1, h - 6]].map(([a, b]) => [x + a, y + b]), true);
+    const w = mine ? 37 : 20, h = 18;
+    const { sign, seat } = this.fit;
+    g.save();
+    g.translate(x, seat);
+    g.scale(sign, sign);
+    const box = curve([[-w, -h + 5], [-w + 6, -h], [w - 6, -h - 1], [w, -h + 6], [w + 1, h - 5], [w - 6, h], [-w + 5, h + 1], [-w - 1, h - 6]], true);
     crayon.shape(box, mine ? COLOUR[inst] : C.card, 2.6, [1, 1]);
     g.fillStyle = mine ? C.onColour : C.ink;
     g.font = '600 18px ui-rounded, system-ui, sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText(text, x, y + 1);
+    g.fillText(text, 0, 1);
+    g.restore();
   }
 
   // Each is drawn from the middle of its slot, up from the floor at 0.
@@ -438,6 +551,32 @@ export class Stage {
     }
   }
 
+  drawFlower({ petals, eye }, r, colour, second) {
+    const at = (points) => points.map(([x, y]) => [x * r, y * r]);
+    const edge = at(petals);
+    this.crayon.fill(edge, colour, [0, 0]);
+    this.crayon.draw([...edge, edge[0]], 2, colour);
+    this.crayon.fill(oval(0, 0, r * eye, r * eye), second, [0, 0]);
+  }
+
+  /** A pair of hands, clapping: the one in front goes to and fro. */
+  drawHands(scale, skin, life) {
+    const { g } = this;
+    hand ??= new Path2D(HAND);
+    const apart = this.calm ? 0.5 : (1 + Math.cos(life * 42)) / 2; // about four claps a second
+    g.scale(scale, scale);
+    g.translate(-17, -15);
+    for (const [x, y, turn, cx, cy, colour] of [[12.5, 3.5, -8, 0, 0, skin[1]], [4 + 2 - apart * 5.5, 9 - 1.5 + apart * 4, -22, 9, 12, skin[0]]]) {
+      g.save();
+      g.translate(x + cx, y + cy);
+      g.rotate((turn * Math.PI) / 180);
+      g.translate(-cx, -cy);
+      g.fillStyle = colour;
+      g.fill(hand);
+      g.restore();
+    }
+  }
+
   drawBits(dt) {
     const { g } = this;
     this.bits = this.bits.filter((b) => (b.life -= dt * 0.55) > 0);
@@ -450,7 +589,9 @@ export class Stage {
       g.translate(b.x, b.y);
       g.rotate(b.turn * (2 - b.life));
       const r = b.size / 2;
-      if (b.kind !== 'note') {
+      if (FLOWERS[b.kind]) this.drawFlower(FLOWERS[b.kind], r, b.colour, C.second[b.inst]);
+      else if (b.kind === 'hands') this.drawHands(b.size / 30, b.skin, b.life);
+      else if (b.kind !== 'note') {
         const shape = SHAPES[b.kind].map(([x, y]) => [x * r, y * r]);
         this.crayon.fill(shape, b.colour, [0, 0]);
         this.crayon.draw([...shape, shape[0]], 3, b.colour); // its edge, roughened and rounded

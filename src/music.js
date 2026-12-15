@@ -10,6 +10,7 @@ const QUALITIES = {
   maj7: { scale: [0, 2, 4, 5, 7, 9, 11], avoid: [5], voicings: [[4, 7, 11, 14], [11, 14, 16, 19]] },
   m7: { scale: [0, 2, 3, 5, 7, 9, 10], avoid: [], voicings: [[3, 7, 10, 14], [10, 14, 15, 19]] },
   7: { scale: [0, 2, 4, 5, 7, 9, 10], avoid: [5], voicings: [[4, 9, 10, 14], [10, 14, 16, 21]] },
+  m7b5: { scale: [0, 1, 3, 5, 6, 8, 10], avoid: [1], voicings: [[3, 6, 10, 12], [6, 10, 12, 15]] },
   '7b9': { scale: [0, 1, 4, 5, 7, 8, 10], avoid: [5], voicings: [[4, 8, 10, 13], [10, 13, 16, 20]] },
 };
 
@@ -26,9 +27,15 @@ export const KEY_STEPS = 18;
 const mod12 = (n) => ((n % 12) + 12) % 12;
 
 export function chord(symbol) {
-  const m = /^([A-G]b?)(maj7|m7|7b9|7)$/.exec(symbol);
+  const m = /^([A-G]b?)(maj7|m7b5|m7|7b9|7)$/.exec(symbol);
   if (!m || !(m[1] in PC)) throw new Error(`Unknown chord: ${symbol}`);
   return { symbol, root: PC[m[1]], quality: m[2] };
+}
+
+/** The same chord, so many semitones up. */
+export function transpose(ch, by) {
+  const root = mod12(ch.root + by);
+  return { symbol: NAMES[root] + ch.quality, root, quality: ch.quality };
 }
 
 /** The n-th playable note, counted up from the bottom key, on this chord. */

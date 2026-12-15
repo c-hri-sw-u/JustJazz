@@ -1,10 +1,13 @@
-import { tune } from './tune.js';
+import { Setlist } from './tune.js';
 import { KEY_STEPS, isChordTone, noteAt, noteName, stepOf } from './music.js';
 import { Band, KIT, INTRO } from './band.js';
 import { Sound } from './audio.js';
+import { Decider } from './decider.js';
 import { Stage, PLACES, COLOUR } from './stage.js';
+import { Talk } from './talk.js';
+import { Captions, answered, floor, REMEMBERED, FITTED } from './captions.js';
+import * as how from './how.js';
 
-const SPB = 60 / tune.bpm;
 const AHEAD = 0.12; // seconds decided in advance: short, so the band can change its mind
 
 // Right is higher, and so is up. By place on the keyboard, not by letter.
@@ -18,24 +21,17 @@ const ROWS = [
 const STEP = new Map(ROWS.flatMap(([from, codes]) => codes.map((c, i) => [c, from + i])));
 const GLYPH = { Semicolon: ';' };
 
-// Said once each, after it has happened: first you do it, then you learn its name.
-const WORDS = {
-  comping: 'You came in, so the piano plays less. Those light chords underneath you are called comping.',
-  trading: 'A line from you, a line from the band. Jazz players call this trading.',
-  'backing-piano': 'You play chords, so somebody else steps up. Now you are the one comping.',
-  'backing-bass': 'One steady note to each beat is a walking bass. The band solos on top of you.',
-  'backing-drums': 'You keep the time, and the band plays on it. Play a burst and they stop to listen.',
-  'bass-solo': 'The bass has the floor, so the piano all but stops and the drums only whisper.',
-  'drums-solo': 'Four bars from the band, four from the drums. Musicians call it trading fours.',
-  reharmonise: 'The note you held did not fit, so the piano changed the chord under it. That is reharmonization.',
-  'cut-in': 'You cut in, and the band made room at once. That is how it goes on stage.',
-  remembered: 'Listen: this line grew out of something you played.',
-};
-
 const $ = (id) => document.getElementById(id);
+const query = new URLSearchParams(location.search);
+const setlist = new Setlist({ first: query.get('tune') }); // ?tune=blues starts with that one
+let tune = setlist.next();
+let SPB = 60 / tune.bpm; // seconds to a beat
 const band = new Band({ tune });
 const sound = new Sound();
 const stage = new Stage($('stage'));
+const talk = stage.talk = new Talk(); // what the visitor and the band have said to each other
+const decider = new Decider(); // a model that may choose for the band; ?rules keeps it out
+if (!query.has('rules')) decider.connect();
 
 // ---- the paper: the system's choice, until the visitor makes their own
 
@@ -43,6 +39,7 @@ const root = document.documentElement;
 function setTheme(name) {
   root.dataset.theme = name;
   stage.paper(name);
+  for (const inst in COLOUR) root.style.setProperty(`--${inst}-note`, COLOUR[inst]);
   $('theme').setAttribute('aria-label', name === 'dark' ? 'Light paper' : 'Dark paper');
 }
 setTheme(root.dataset.theme);
@@ -57,8 +54,16 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
   if (!chosen) setTheme(e.matches ? 'dark' : 'light');
 });
 
+// ---- the window that explains it. The band plays on behind it, but the keys are for reading.
+
+$('help').onclick = () => { releaseAll(); how.open(decider.on); };
+$('how').addEventListener('close', () => $('help').blur()); // so that Space goes back to muting
+addEventListener('keydown', (e) => { if ($('how').open) e.stopImmediatePropagation(); }, true);
+
 let before = performance.now() / 1000; // the last frame
 let quietUntil = 0; // no words until then
+let played = false; // has the visitor joined in yet?
+const JOIN = matchMedia('(pointer: coarse)').matches ? 'Tap the keys below to join in.' : 'Press any letter key, or tap the keys below, to join in.';
 
 // ---- before the music
 //
@@ -66,7 +71,7 @@ let quietUntil = 0; // no words until then
 // the band waits for them, and then counts itself in. Where sound is allowed from the
 // start (some people's settings), it does not wait.
 
-const TOP = band.begin(); // the beat the introduction starts on
+let TOP = band.play(tune, 0); // the beat the introduction starts on
 let started = false;
 let origin = 0;
 const clock = () => (started ? sound.ctx.currentTime : performance.now() / 1000);
@@ -81,7 +86,9 @@ function start() {
   started = true;
   origin = sound.ctx.currentTime + 0.25 - TOP * SPB;
   before = clock();
-  quietUntil = performance.now() + INTRO * SPB * 1000;
+  quietUntil = performance.now() + 4 * SPB * 1000;
+  talk.clear(TOP);
+  showTune();
   root.dataset.playing = '';
   stage.seats = true;
 }
@@ -90,18 +97,86 @@ const wake = () => { if (!sound.running) sound.ctx.resume().catch(() => {}); };
 addEventListener('keydown', (e) => {
   if (!e.metaKey && !e.ctrlKey && !e.altKey && !['Shift', 'Tab', 'Escape', 'CapsLock'].includes(e.key)) wake();
 });
-addEventListener('click', (e) => { if (!e.target.closest('#theme')) wake(); });
+addEventListener('click', (e) => { if (!e.target.closest('#theme, #help, #how')) wake(); });
+
+// ---- one tune after another, with applause in between
+
+let handsUntil = 0; // the small hands clap until then
+let nextAt = Infinity; // when the next one starts, once this one is over
+function applause() {
+  const now = clock();
+  const seconds = sound.crowd.cheer() || 6; // 0: the visitor has only just set one off, and that will do
+  nextAt = now + seconds + 0.5;
+  handsUntil = now + seconds * 0.75;
+  thrown = { until: now + seconds * 0.6, next: now };
+}
+function nextTune() {
+  nextAt = Infinity;
+  releaseAll();
+  tune = setlist.next();
+  const now = beatNow();
+  SPB = 60 / tune.bpm;
+  TOP = band.play(tune, now);
+  origin = clock() + 0.6 - TOP * SPB;
+  seen = [];
+  talk.clear(TOP);
+  quietUntil = Math.max(quietUntil, performance.now() + 4 * SPB * 1000);
+  showTune();
+}
+
+/** The name of the tune, and a piece of line for each time round. */
+let pieces = [];
+function showTune() {
+  $('title').textContent = tune.title;
+  $('form').innerHTML = `<i class="end"></i>${'<i></i>'.repeat(tune.times)}<i class="end"></i>`;
+  pieces = [...$('form').children];
+  how.chart(tune);
+}
+how.chart(tune);
+function showWhere(beat) {
+  const w = band.where(beat);
+  const at = { intro: 0, tune: w.time, outro: pieces.length - 1, over: pieces.length }[w.in];
+  pieces.forEach((p, i) => p.style.setProperty('--done', i < at ? 1 : i === at ? w.done.toFixed(3) : 0));
+  const text = {
+    intro: tune.style, outro: 'Ending', over: 'Thank you!',
+    tune: w.time === w.times ? `${tune.style} · last time round` : `${tune.style} · ${w.time} of ${w.times} times round`,
+  }[w.in];
+  if ($('phase').textContent !== text) $('phase').textContent = text;
+}
+
+// ---- clapping: Applaud at the bottom, or Enter, and the whole room does.
+
+let thrown = { until: 0, next: 0 };
+function clap() {
+  if (!started) return;
+  const now = clock();
+  const over = beatNow() >= band.over; // they are clapping already
+  stage.toss();
+  if (over || !sound.crowd.cheer(0.75)) return;
+  handsUntil = now + 4;
+  thrown = { until: now + 2, next: now };
+  band.cheer(0.5);
+  say('cheer');
+}
+$('clap').onclick = () => { clap(); $('clap').blur(); };
+addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('button')) return;
+  clap();
+});
 
 // ---- the band plays
 
 let seen = []; // what the stage has yet to show: { e, at }
 function pump() {
   if (!started) return;
+  if (beatNow() >= band.over && nextAt === Infinity) applause();
+  if (clock() >= nextAt && (!held.size || clock() > nextAt + 6)) nextTune(); // not in the middle of their note
   const now = beatNow();
   const until = now + AHEAD / SPB;
   band.advance(now, until);
   for (const tag of band.takeCuts()) {
     sound.cut(tag);
+    talk.cut(tag, now);
     if (tag === 'solo' || tag === 'reply') stage.hush(clock());
     seen = seen.filter((s) => s.e.tag !== tag);
     for (const [step, s] of shown) if (s.tag === tag) shown.delete(step);
@@ -109,10 +184,20 @@ function pump() {
   }
   for (const e of band.take(now, until)) {
     const at = Math.max(clock(), origin + e.beat * SPB + (Math.random() - 0.5) * 0.012);
+    if (e.tag === 'hand' && e.inst === 'bass') sound.handOver(at);
     sound.play(e, at, e.dur * SPB);
     seen.push({ e, at });
   }
-  for (const n of band.takeNews()) say(n);
+  for (const n of band.takeNews()) { say(n); if (n === 'hush') tell(answered('hush')); }
+  const heard = !sound.muted && sound.volume > 0; // nobody to choose for otherwise
+  const question = decider.on && heard && band.wants(now);
+  if (question && decider.ready) {
+    talk.think(now, question.key.startsWith('answer'));
+    decider.ask(question).then((said) => {
+      if (said) band.advise(question.key, said.weights, said.energy);
+      talk.thought(beatNow(), !!said);
+    });
+  }
 }
 // A worker's timer keeps going when the page is in the background.
 const ticker = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 25)'], { type: 'text/javascript' })));
@@ -146,22 +231,56 @@ function press(step, odd, by) {
   if (!started) return; // the key that wakes the band is not a note yet
   if (oneAtATime()) held.clear();
   else release(by);
-  const midi = band.userOn(beatNow(), step, odd, by);
-  held.set(by, { step, midi });
+  const beat = beatNow();
+  const midi = band.userOn(beat, step, odd, by);
+  const { n } = band.down.get(by);
+  talk.play({ inst: band.mine, midi, row: step, beat, odd, n });
+  keepTime(clock());
+  // In the bass a note may have moved to a safer one next to it: light the key that sounds.
+  const lit = band.mine === 'bass' && !odd ? stepOf(band.chordAt(beatNow()), midi + 24) ?? step : step;
+  held.set(by, { step: lit, midi, n });
   pump(); // the band hears it now, not at the next tick
   voice(step, midi, by, odd);
   showKeys();
-  $('hint').classList.add('gone');
+  played = true;
 }
 function release(by) {
   const n = held.get(by);
   if (!n) return;
   held.delete(by);
   band.userOff(beatNow(), by);
+  talk.release(beatNow(), n.n);
   hush(by, n.midi);
   showKeys();
 }
 const releaseAll = () => [...held.keys()].forEach(release);
+
+// At the bass and the drums the visitor is the one who keeps time. Whoever of the band
+// comes down together with them shows it.
+const TOGETHER = 0.08; // seconds apart, at most
+const struck = { horn: -9, bass: -9, piano: -9, drums: -9 };
+function keepTime(at) {
+  const { mine } = band;
+  struck[mine] = at;
+  if (mine !== 'bass' && mine !== 'drums') return;
+  stage.together(mine);
+  for (const inst in struck) if (inst !== mine && Math.abs(at - struck[inst]) < TOGETHER) stage.together(inst);
+}
+/** The band has just played this. */
+function showEvent(e, at) {
+  talk.hear(e, KIT.indexOf(e.hit));
+  if (e.bends) tell(FITTED);
+  if (e.src !== undefined && e.line > told) {
+    told = e.line;
+    tell(e.tag === 'solo' ? REMEMBERED(e.inst) : answered(band.lastMove, e.inst, band.mine));
+  }
+  if (e.tag === 'hand') return keepTime(at);
+  struck[e.inst] = at;
+  const { mine } = band;
+  if (e.inst === mine) return;
+  if ((mine === 'bass' || mine === 'drums') && Math.abs(at - struck[mine]) < TOGETHER) stage.together(e.inst);
+  else if (e.inst === 'drums' && e.tag === 'time' && e.src) stage.together('drums'); // the drummer caught a leap of theirs
+}
 
 // The band's notes press the keys too, like a player piano: everything played on the
 // visitor's own instrument, and whatever line has the floor, so it can be copied.
@@ -197,6 +316,7 @@ addEventListener('blur', releaseAll);
 // ---- sitting at another instrument: click it, or press its number
 
 const SEATS = Object.keys(PLACES);
+const TIPS = { bass: 'Hold a key to walk on from it', drums: 'Hold a key to keep it going' };
 function sit(inst) {
   if (!started || inst === band.mine) return;
   releaseAll();
@@ -206,7 +326,9 @@ function sit(inst) {
   showKeys();
   shownChord = '';
   $('keys').classList.toggle('kit', inst === 'drums');
-  $('shift').textContent = inst === 'drums' ? 'Hit it harder' : 'Play a little off';
+  $('shift').textContent = inst === 'drums' ? 'to hit harder' : 'to play a little off';
+  $('tip').textContent = TIPS[inst] ?? 'Further right is higher';
+  if (TIPS[inst]) { quietUntil = 0; captions.clear(); say(`sit-${inst}`); }
 }
 addEventListener('keydown', (e) => {
   const n = /^(?:Digit|Numpad)([1-4])$/.exec(e.code)?.[1];
@@ -268,7 +390,7 @@ function setVolume(v) {
 function showVolume() {
   const { volume, muted, running } = sound;
   const silent = muted || volume === 0;
-  $('speaker').dataset.waves = silent ? 0 : Math.ceil(volume * 3);
+  $('speaker').dataset.waves = $('mute').dataset.waves = silent ? 0 : Math.ceil(volume * 3);
   $('speaker').setAttribute('aria-label', !running ? 'Start the band' : muted ? 'Unmute' : `Mute (volume ${Math.round(volume * 100)}%)`);
   $('volume').value = muted ? 0 : volume;
   $('volume').style.setProperty('--at', $('volume').value);
@@ -285,29 +407,35 @@ addEventListener('keydown', (e) => {
     e.preventDefault();
     setVolume((sound.muted ? 0 : sound.volume) + nudge);
   }
-  if (e.code !== 'Space' || e.repeat || e.target === $('mute') || e.target === $('speaker') || e.target === $('theme')) return;
+  if (e.code !== 'Space' || e.repeat || e.target === $('mute') || e.target === $('speaker') || e.target === $('theme') || e.target === $('help')) return;
   e.preventDefault();
   toggleMute();
 });
 showVolume();
 
 // The Shift and Space keycaps sink with the real ones.
-const cap = (e, on) => document.querySelector(`footer kbd[data-code="${e.key === 'Shift' ? 'Shift' : e.code}"]`)?.classList.toggle('down', on);
+const cap = (e, on) => document.querySelector(`kbd[data-code="${e.key === 'Shift' ? 'Shift' : e.code}"]`)?.classList.toggle('down', on);
 addEventListener('keydown', (e) => cap(e, true));
 addEventListener('keyup', (e) => cap(e, false));
 addEventListener('blur', () => document.querySelectorAll('footer kbd').forEach((k) => k.classList.remove('down')));
 
-// ---- words
+// ---- words, under the name of the tune
 
-const said = new Set();
-function say(what) {
-  const now = performance.now();
-  if (said.has(what) || now < quietUntil) return;
-  said.add(what);
-  quietUntil = now + 14000;
-  $('say').textContent = WORDS[what];
-  $('say').classList.add('on');
-  setTimeout(() => $('say').classList.remove('on'), 8000);
+const captions = new Captions();
+const say = (what) => { if (performance.now() > quietUntil) captions.teach(what, performance.now() / 1000); };
+const tell = (text) => { if (performance.now() > quietUntil) captions.put(text, performance.now() / 1000); };
+let told = 0; // the last line of the band's that was spoken of
+function showWords(beat, count) {
+  let text = captions.now(performance.now() / 1000);
+  const news = !!text;
+  if (count >= 1 && count <= 4) text = '';
+  else if (!news && band.where(beat).in !== 'over') {
+    text = played ? floor({ leader: band.leader(beat), mine: band.mine, playing: band.playing, backing: band.backing(beat) }) : JOIN;
+  }
+  if ($('say').textContent === text) return;
+  $('say').textContent = text;
+  $('say').classList.toggle('idle', !news && played);
+  $('say').getAnimations().forEach((a) => { a.cancel(); a.play(); });
 }
 
 // ---- pictures
@@ -326,6 +454,7 @@ function frame() {
     else if (now - s.at < 0.3) {
       stage.hit(s.e, now, s.e.dur * SPB);
       showBand(s.e, now);
+      showEvent(s.e, s.at);
     }
   }
   seen = later;
@@ -333,9 +462,14 @@ function frame() {
   const beat = beatNow();
   const count = started ? Math.floor(beat - TOP) + 1 : 0;
   $('count').textContent = count >= 1 && count <= 4 ? count : '';
-  root.toggleAttribute('data-counting', started && count <= 4);
-  stage.frame(now, dt, band.leader(beat));
+  if (started) showWords(beat, count);
+  if (now < thrown.until && now > thrown.next) { stage.toss(); thrown.next = now + 0.09; }
+  stage.frame(now, dt, band.leader(beat), beat);
+  $('clap').classList.toggle('on', now < handsUntil);
+  if (started) showWhere(beat);
   const ch = band.chordAt(beat);
+  const { in: place } = band.where(beat);
+  how.follow(started && place === 'tune' ? beat : null, ch, started ? { intro: 'The introduction.', outro: 'The ending.', over: 'Applause.' }[place] : undefined);
   if (ch.symbol !== shownChord) {
     shownChord = ch.symbol;
     keys.forEach((k, i) => {
@@ -355,4 +489,4 @@ function frame() {
 frame();
 
 // For trying things from the console.
-window.justJazz = { band, sound, stage, beatNow, sit };
+window.justJazz = { band, talk, decider, sound, stage, beatNow, sit, finish: () => band.finish(beatNow()) };

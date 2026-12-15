@@ -2,6 +2,8 @@
 // has loaded, or with no network, a plain synthetic tone stands in. Drums are synthetic.
 // The gains are large because the samples are recorded quietly.
 
+import { Crowd } from './crowd.js';
+
 const CDN = 'https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM';
 const FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 const SOUNDS = {
@@ -31,7 +33,7 @@ export class Sound {
     room.buffer = this.roomSound(1.6);
     room.connect(this.master);
     this.out = {};
-    for (const [inst, { gain, pan, wet }] of [...Object.entries(SOUNDS), ['drums', { gain: 0.5, pan: 0.1, wet: 0.15 }]]) {
+    for (const [inst, { gain, pan, wet }] of [...Object.entries(SOUNDS), ['drums', { gain: 0.5, pan: 0.1, wet: 0.15 }], ['crowd', { gain: 0.6, pan: 0, wet: 0.12 }]]) {
       const g = ctx.createGain();
       g.gain.value = gain;
       const p = ctx.createStereoPanner();
@@ -45,6 +47,7 @@ export class Sound {
     this.noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    this.crowd = new Crowd(ctx, this.out.crowd);
     this.loaded = this.load();
   }
 
@@ -65,6 +68,7 @@ export class Sound {
   }
 
   async load() {
+    this.crowd.load(); // the band does not wait for the people
     const jobs = [];
     for (const [inst, s] of Object.entries(SOUNDS)) {
       for (let m = s.from; m <= s.to; m += s.every) {
@@ -153,6 +157,11 @@ export class Sound {
     if (inst === 'piano') this.user.get(id)?.stop(now);
     else this.userOff(undefined, 0.04); // one note at a time
     this.user.set(id, this.voice(inst, midi, inst === 'piano' ? 0.75 : 0.95, now, 'user'));
+  }
+  /** Their player goes on from here: what they struck ends where the next note starts. */
+  handOver(at) {
+    for (const v of this.user.values()) v.stop(at, 0.05);
+    this.user.clear();
   }
   /** Let go of one note, or of all of them. */
   userOff(id, fade) {

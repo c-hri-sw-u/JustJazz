@@ -1,3 +1,7 @@
 .DS_Store
 # Pictures by other people, kept on this machine only
 docs/style-ref/
+docs/angel-ref/
+# Keys
+.env*
+!.env.example

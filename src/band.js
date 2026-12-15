@@ -8,34 +8,61 @@
 //   comp  = the piano's chords
 //   reply = an answer to the visitor
 //   solo  = the band playing by itself
+//   hand  = what the visitor's own player goes on with while they hold a key
+//   end   = the last chord, which nobody can take away
+//
+// What came from the visitor says so, for drawing: every note of theirs has a number, and
+// an event made from one carries it as `src` (or `bends`, for the chord put under it).
+// `line` is the same for all the notes of one answer, and `by` says whether a model or the
+// rules chose it. The first note of a part that a model gave to somebody says so too.
 //
 // Leading and backing are roles, not instruments. The visitor sits at one of the four
 // (`mine`), and how they play says which role they want:
 //   horn   always leads
 //   piano  single notes lead, chords back
-//   bass   a steady note to the beat backs, anything else leads
-//   drums  keeping time backs, a burst of hits leads
+//   bass   backs, until they play fast and for long
+//   drums  the same
+//
+// The bass and the drums are hard to play alone, so there a key that is held down goes on
+// by itself, in time: the bass walks from that note, and the drum keeps its place in the beat.
 
 import { noteAt, nearestChordStep, isOdd, reharmonise, voicing } from './music.js';
+import { PARTS, possible } from './moves.js';
+import { answerSlip, partSlip } from './slip.js';
 
 const PHRASE_GAP = 0.9; // beats of quiet that end a phrase
 const IDLE_BEATS = 12; // quiet for this long and the band takes over
 const HELD_ODD = 0.6; // an odd note held this long gets a new chord
 const BACKING_FOR = { horn: 0, piano: 8, bass: 2.5, drums: 2.5 }; // quiet that ends backing
 
-// The band on its own: who solos, eight bars each, and how lively everyone is.
-// A trade is four bars of one player, then four of drums alone.
+const THINK = 0.25; // beats of quiet after which it is worth asking a model
+const FRESH = 128; // beats, about a minute: after that the visitor is only listening, and the rules will do
+const MEMORY = 12; // how many of the visitor's phrases are kept
+
+// The band on its own, when no model says otherwise: a part from PARTS, and how lively.
 const SET = [
-  { who: 'horn', energy: 0.4 },
-  { who: 'piano', energy: 0.5 },
-  { who: 'bass', energy: 0.15 },
-  { who: 'piano', trade: true, energy: 0.6 },
-  { who: 'horn', trade: true, energy: 0.7 },
-  { who: 'horn', energy: 0.85 }, // everybody back in
+  { id: 'horn', energy: 0.4 },
+  { id: 'piano', energy: 0.5 },
+  { id: 'bass', energy: 0.15 },
+  { id: 'piano-drums', energy: 0.6 },
+  { id: 'horn-drums', energy: 0.7 },
+  { id: 'horn', energy: 0.85 }, // everybody back in
 ];
 
-/** Beats of introduction: a bar counted in, then bass and drums, then the piano, then everyone. */
+/** Beats of introduction: a bar counted in, and three more in which the players enter. */
 export const INTRO = 16;
+
+// Who plays from which beat of it. Where the drums are missing, they play alone.
+const INTROS = {
+  band: { bass: 4, drums: 4, piano: 8 },
+  bass: { bass: 4, piano: 12, drums: 12 },
+  piano: { piano: 4, bass: 8, drums: 12 },
+  drums: {},
+};
+const OPENERS = [0, 1, 5]; // places in SET to begin at: the trumpet, the piano, or everybody at once
+
+// Ways to land on the last chord, and on which of its beats the last thing happens.
+const ENDINGS = { ring: 0, stop: 0, plink: 4.5 };
 
 /**
  * What the visitor's keys are at the drums, low to high. They come in pairs, like two
@@ -46,7 +73,18 @@ export const KIT = [
   'sweep', 'swish', 'hat', 'open', 'ride', 'bell', 'crash', 'splash',
 ];
 
+// Where in a bar each drum belongs. Hold a few keys, and they make a beat together.
+const GROOVE = {
+  kick: [0, 2], feather: [0, 1, 2, 3], floor: [0, 1.5, 3], lowtom: [0.5, 2, 3.5], tom: [0, 1.5, 2.5], hightom: [1, 2, 3.5],
+  snare: [1, 3], tap: [1.5, 2.5, 3.5], rim: [0, 1.5, 3], click: [1, 2.5], sweep: [0, 1, 2, 3], swish: [1, 3],
+  hat: [1, 3], open: [1.5, 3.5], ride: [0, 1, 1.5, 2, 3, 3.5], bell: [0, 1, 2, 3], crash: [0], splash: [2],
+};
+const HOLD = 0.4; // beats after it is struck before a held key goes on: less, and a tap would count
+
 const COMP = [[0, 1.5], [1.5, 3], [0.5, 2.5], [1, 2.5], [0, 2.5], [1.5], [3.5]];
+// Bossa nova: the piano over two bars, and the click on the side of the drum.
+const BOSSA_COMP = [[0, 1.5, 3, 4.5, 6, 7], [0.5, 1.5, 3, 4, 5.5, 7], [0, 2.5, 3.5, 5, 6.5]];
+const CLAVE = [0, 1.5, 3, 5, 6.5];
 const BEATS = [ // one bar of rhythm for a drum solo
   [0, 0.5, 1.5, 2, 3, 3.5],
   [0, 1, 1.5, 2.5, 3],
@@ -62,6 +100,12 @@ const LINES = [ // two bars of rhythm for a solo, in straight eighths
   [0, 2, 2.5, 3, 5],
 ];
 
+const CLOSES = [ // rhythms that finish somebody else's line
+  [0, 0.5, 1, 1.5, 2],
+  [0, 0.5, 1, 2, 2.5, 3],
+  [0.5, 1, 1.5, 2, 3],
+];
+
 export class Band {
   constructor({ tune, rng = Math.random }) {
     this.tune = tune;
@@ -71,6 +115,11 @@ export class Band {
     this.news = []; // what just happened, for the captions
     this.nextBeat = 0;
     this.introEnd = -Infinity; // the beat on which the tune proper starts
+    this.outroAt = Infinity; // and on which its ending does
+    this.over = Infinity; // the last chord has rung, and nobody plays any more
+    this.intro = INTROS.band;
+    this.opener = 0; // the place in SET this tune begins at
+    this.heat = 0; // what applause has done to them: 0 to 1
     this.energy = 0.4;
     this.lastVoicing = null;
     this.lastBass = 36;
@@ -79,6 +128,9 @@ export class Band {
     this.mine = 'horn'; // the instrument the visitor sits at
     this.role = null; // what they are doing with it: 'lead' or 'back'
     this.down = new Map(); // the visitor's notes sounding now
+    this.count = 0; // of the visitor's notes
+    this.lines = 0; // of those the band made from them
+    this.walking = null; // the key whose note the bass goes on from
     this.onsets = []; // when their last few notes began
     this.singles = 0; // notes since their last chord, at the piano
     this.section = -1; // where the band is in SET
@@ -86,6 +138,14 @@ export class Band {
     this.wasAlone = false; // were the drums alone on the last beat?
     this.phrase = []; // the visitor's phrase so far
     this.remembered = null; // their last phrase, kept for the solos
+    this.heard = []; // their last few phrases
+    this.phrases = 0;
+    this.answers = []; // how the band answered: { move, by, end, came }
+    this.parts = []; // who soloed, as ids from PARTS
+    this.planned = null; // the part a model asked for: { id, energy }
+    this.quiet = null; // the band has dropped out: { from, until }
+    this.asked = null; // the last thing a model was asked about
+    this.advice = null; // what it said: { key, weights, energy }
     this.lastOff = -Infinity;
     this.reply = null; // { start, end, move, inst }
     this.lastMove = null;
@@ -97,9 +157,12 @@ export class Band {
 
   // ---- harmony
 
+  /** What the tune says at a beat: its form, or its ending. */
+  written(beat) { return beat >= this.outroAt - 1e-6 ? this.ending(beat) : this.tune.at(beat); }
+
   chordAt(beat) {
     if (this.override && beat < this.override.until) return this.override.chord;
-    return this.tune.at(beat).chord;
+    return this.written(beat).chord;
   }
 
   swing(beat) {
@@ -128,14 +191,15 @@ export class Band {
     if (this.idle(beat)) return this.soloNow;
     return null; // the floor is open: the visitor's to take
   }
+  get part() { return this.planned ?? SET[(this.opener + Math.max(0, this.section)) % SET.length]; }
   soloist(beat) {
     const at = Math.max(0, this.section);
     if (this.backing(beat)) { // somebody they can back
       const others = ['horn', 'piano'].filter((i) => i !== this.mine);
       return others[at % others.length];
     }
-    const part = SET[at % SET.length];
-    return part.trade && beat % 32 >= 16 ? 'drums' : part.who;
+    const part = PARTS[this.part.id];
+    return part.trade && Math.floor((beat % this.tune.part) / 16) % 2 ? 'drums' : part.who;
   }
 
   // ---- the visitor
@@ -144,7 +208,7 @@ export class Band {
   sit(inst) {
     this.mine = inst;
     this.role = null;
-    this.down.clear();
+    this.userOff(this.nextBeat);
     this.phrase = [];
     this.onsets = [];
     this.singles = 0;
@@ -163,12 +227,18 @@ export class Band {
     if (role === 'back' && !backed) this.startBacking();
     if (role === 'lead' && !led) this.startLeading(beat);
     const before = this.phrase.at(-1);
-    const midi = this.mine === 'drums' ? null : noteAt(this.chordAt(beat), step) + (odd ? 1 : 0);
-    this.down.set(id, { beat, step, odd, midi });
+    const ch = this.chordAt(beat);
+    // A wrong note is worst in the bass, and on a strong beat: there it lands on the chord.
+    const near = Math.round(beat);
+    const safe = this.mine === 'bass' && !odd && near % 2 === 0 && Math.abs(beat - near) < 0.25;
+    const midi = this.mine === 'drums' ? null : noteAt(ch, safe ? nearestChordStep(ch, step) : step) + (odd ? 1 : 0);
+    const note = { beat, step, odd, midi, n: ++this.count };
+    this.down.set(id, note);
+    if (this.mine === 'drums') this.keepGoing(this.nextBeat - 1, id, note); // what is left of this beat
     // A leap up: the drummer catches it on the next off-beat.
     if (role === 'lead' && this.mine !== 'drums' && before && step - before.step >= 4) {
       const at = this.swing(Math.floor(beat) + 0.5);
-      this.drum(at > beat + 0.05 ? at : Math.floor(beat) + 1, 'snare', 0.55);
+      this.drum(at > beat + 0.05 ? at : Math.floor(beat) + 1, 'snare', 0.55).src = note.n;
     }
     return this.mine === 'bass' ? midi - 24 : midi;
   }
@@ -178,8 +248,10 @@ export class Band {
     for (const [key, n] of this.down) {
       if (id !== undefined && key !== id) continue;
       this.down.delete(key);
+      this.queue = this.queue.filter((e) => e.by !== key);
+      if (this.walking === key) { this.cut('hand'); this.walking = null; }
       if (this.role !== 'lead') continue;
-      this.phrase.push({ beat: n.beat, dur: Math.max(0.1, beat - n.beat), step: n.step, odd: n.odd, midi: n.midi });
+      this.phrase.push({ beat: n.beat, dur: Math.max(0.1, beat - n.beat), step: n.step, odd: n.odd, midi: n.midi, n: n.n });
       this.lastOff = beat;
     }
   }
@@ -194,13 +266,12 @@ export class Band {
       return isChord || (backed && this.singles < 4) ? 'back' : 'lead';
     }
     if (this.mine === 'bass') {
-      if (backed) return gaps.slice(-3).filter((g) => g < 0.7).length >= 2 ? 'lead' : 'back';
-      return gaps.length >= 4 && gaps.slice(-4).every((g) => g > 0.75 && g < 1.3) ? 'back' : 'lead';
+      return led || (gaps.length >= 7 && gaps.slice(-7).every((g) => g < 0.7)) ? 'lead' : 'back';
     }
     if (this.mine === 'drums') {
       // Two drums struck together are one hit.
-      const hits = all.filter((t, i) => beat - t < 2 && (i === 0 || t - all[i - 1] > 0.15)).length;
-      return led || hits >= 7 ? 'lead' : 'back';
+      const hits = all.filter((t, i) => beat - t < 4 && (i === 0 || t - all[i - 1] > 0.15)).length;
+      return led || hits >= 14 ? 'lead' : 'back';
     }
     return 'lead';
   }
@@ -213,12 +284,16 @@ export class Band {
     if (this.mine === 'horn') this.news.push('comping');
     this.cut('reply');
     this.cut('solo');
-    this.cut('comp', this.mine === 'drums' ? Infinity : beat + 1);
-    if (this.mine === 'bass' || this.mine === 'drums') this.cut('walk');
+    this.cut('comp', beat + 1);
+    if (this.mine === 'bass') this.cut('walk');
     if (this.mine === 'drums') this.cut('time');
+    const last = this.answers.at(-1);
+    if (last && last.came === null) last.came = beat - last.end;
     this.reply = null;
+    this.quiet = null;
     this.phrase = [];
     this.section = -1;
+    this.planned = null;
     this.soloFrom = 0;
   }
 
@@ -237,17 +312,76 @@ export class Band {
   // ---- time passing
 
   /** Start with an introduction, so that the tune's top falls where it ends. */
-  begin() {
+  begin({ intro = 'band', opener = 0, ending = 'ring' } = {}) {
+    this.intro = INTROS[intro];
+    this.opener = opener;
     this.introEnd = this.tune.beats;
     this.nextBeat = this.introEnd - INTRO;
+    this.setEnding(this.introEnd + this.tune.times * this.tune.beats, ending);
     return this.nextBeat;
+  }
+
+  /** The next tune, opened and closed in a way of its own. What they know of the visitor stays. */
+  play(tune, now) {
+    const any = (list) => list[Math.floor(this.rng() * list.length)];
+    const slow = tune.feel === 'ballad';
+    this.tune = tune;
+    this.queue = [];
+    this.override = this.advice = this.asked = this.quiet = this.reply = this.soloNow = this.planned = this.role = null;
+    this.wasAlone = false;
+    this.section = -1;
+    this.soloFrom = this.turns = this.heat = 0;
+    this.down.clear();
+    this.walking = null;
+    this.phrase = [];
+    const top = this.begin({
+      intro: any(slow ? ['bass', 'piano'] : Object.keys(INTROS)),
+      opener: any(slow ? [0, 1] : OPENERS),
+      ending: any(slow ? ['ring'] : tune.feel === 'bossa' ? ['ring', 'stop'] : ['ring', 'stop', 'plink']),
+    });
+    // The clock starts again, and what they remember moves with it.
+    this.onsets = this.onsets.map((t) => t + top - now);
+    for (const a of this.answers) { a.end += top - now; a.came ??= undefined; }
+    this.lastOff = -Infinity;
+    return top;
+  }
+
+  setEnding(from, how) {
+    this.outroAt = from;
+    this.ending = this.tune.ending(from);
+    this.endingKind = how;
+    this.lastHit = from + 8 + ENDINGS[how];
+    this.over = this.lastHit + (this.tune.feel === 'ballad' ? 4 : how === 'ring' ? 4 : 2);
+  }
+
+  /** End soon: at the next four bars, whatever is left of the tune. */
+  finish(now) {
+    const from = Math.max(this.introEnd + 16, Math.ceil((now + 1) / 16) * 16);
+    if (from < this.outroAt) this.setEnding(from, this.endingKind);
+  }
+
+  /** Applause in the middle of it. They like that, and play up. */
+  cheer(much = 0.1) { this.heat = Math.min(1, this.heat + much); }
+
+  /** Where in the evening this is, for showing. `time` counts from 1; `done` goes from 0 to 1. */
+  where(beat) {
+    const { introEnd, outroAt, over, tune } = this;
+    if (beat < introEnd) return { in: 'intro', done: Math.max(0, 1 - (introEnd - beat) / INTRO) };
+    if (beat >= over) return { in: 'over', done: 1 };
+    if (beat >= outroAt) return { in: 'outro', done: (beat - outroAt) / (over - outroAt) };
+    const at = (beat - introEnd) / tune.beats;
+    return { in: 'tune', time: Math.floor(at) + 1, times: Math.ceil((outroAt - introEnd) / tune.beats), done: at % 1 };
   }
 
   /** Bring the band up to `now`, with its playing decided as far as `until`. */
   advance(now, until) {
     if (this.nextBeat < now - 4) this.nextBeat = Math.floor(now); // the page slept
-    if (this.playing && this.held) { if (this.mine !== 'drums') this.bendHarmony(now); }
-    else if (this.playing && now - this.lastOff > PHRASE_GAP) this.answer(now);
+    if (this.held?.odd && this.mine === 'bass') this.bendHarmony(now);
+    else if (this.playing && this.held) { if (this.mine !== 'drums') this.bendHarmony(now); }
+    else if (this.playing && now - this.lastOff > PHRASE_GAP) {
+      if (now < this.outroAt - 2) this.answer(now);
+      else this.phrase = []; // no new conversation while they are ending
+    }
     while (this.nextBeat < until) this.beat(this.nextBeat++);
   }
 
@@ -271,59 +405,134 @@ export class Band {
     if (now - beat < HELD_ODD) return;
     const at = Math.max(now + 0.1, this.swing(Math.ceil(now * 2) / 2));
     const under = this.chordAt(at);
-    if (held.bent === this.tune.at(at).start || !isOdd(under, midi)) return;
-    const written = this.tune.at(at);
+    if (held.bent === this.written(at).start || !isOdd(under, midi)) return;
+    const written = this.written(at);
     held.bent = written.start;
     const chord = reharmonise(under, midi);
     this.override = { chord, until: written.start + written.length };
     this.cut('comp');
-    this.comp(at, 1.5, 0.75, 'comp');
+    Object.assign(this.comp(at, 1.5, 0.75, 'comp'), { bends: held.n, until: this.override.until });
     this.news.push('reharmonise');
   }
 
   // ---- the answer
 
-  answer(now) {
-    // In order, and of notes struck together only the top one: that is the tune.
-    const phrase = this.phrase.sort((a, b) => a.beat - b.beat || a.step - b.step).reduce((line, n) => {
+  /** In order, and of notes struck together only the top one: that is the tune. */
+  melody() {
+    return [...this.phrase].sort((a, b) => a.beat - b.beat || a.step - b.step).reduce((line, n) => {
       const last = line.at(-1);
       if (!last || this.mine === 'drums' || n.beat - last.beat > 0.12) line.push(n);
       else if (n.step > last.step) line[line.length - 1] = n;
       return line;
     }, []);
-    this.phrase = [];
+  }
+
+  answer(now) {
+    const phrase = this.melody();
     this.remembered = phrase;
+    this.phrases++;
     const move = this.choose(phrase);
+    this.phrase = [];
+    this.heard = [...this.heard, phrase].slice(-MEMORY);
     // Same place in the beat as they started, on the next beat there is time for.
     const inBeat = phrase[0].beat - Math.floor(phrase[0].beat);
     const start = Math.ceil(now + 0.15 - inBeat) + inBeat;
+    const bar = Math.ceil(start); // for what starts on a beat
     const low = phrase.reduce((s, n) => s + n.step, 0) / phrase.length < 4;
-    const inst = move === 'pad' ? 'piano' : this.answerer(low);
-    const notes = this.shape(phrase, move, start);
+    const inst = this.answerer(low);
     this.cut('comp');
     this.reply = { start: now, end: start + 2, move, inst };
+    const from = { line: ++this.lines, src: phrase.at(-1).n, how: move, by: this.chosenBy }; // an answer without a tune is to where they stopped
     if (move === 'pad') {
-      for (const d of [0, 4]) this.comp(this.swing(Math.ceil(start) + d), 3.6, 0.6, 'reply');
-      this.reply.end = Math.ceil(start) + 7;
+      this.reply.inst = 'piano';
+      for (const d of [0, 4]) Object.assign(this.comp(this.swing(bar + d), 3.6, 0.6, 'reply'), from);
+      this.reply.end = bar + 7;
     } else if (move === 'space') {
       this.reply.inst = 'drums';
-      this.fill(Math.ceil(start), 4, 'reply');
-      this.reply.end = Math.ceil(start) + 4;
+      for (const e of this.fill(bar, 4, 'reply')) Object.assign(e, from);
+      this.reply.end = bar + 4;
+    } else if (move === 'hush') {
+      const quiet = Math.ceil(now);
+      this.quiet = { from: quiet, until: quiet + 4 };
+      this.reply.inst = null;
+      this.reply.end = quiet + 4;
+      this.news.push('hush');
     } else {
+      const notes = this.compose(phrase, move, now, start, inst);
       for (const n of notes) {
         this.queue.push({
-          beat: n.beat, dur: n.dur, inst, tag: 'reply', vel: 0.85,
-          midis: [inst === 'bass' ? n.midi - 24 : n.midi],
+          beat: n.beat, dur: n.dur, inst: n.inst, tag: 'reply', vel: move === 'pounce' || move === 'unison' ? 0.95 : 0.85,
+          midis: [n.inst === 'bass' ? n.midi - 24 : n.midi], line: from.line, src: n.src, how: move, by: from.by,
         });
       }
-      const last = notes.at(-1);
-      this.reply.end = last.beat + last.dur;
-      if (inst === 'piano') this.comp(start, 0.8, 0.4, 'reply');
+      this.reply.end = Math.max(...notes.map((n) => n.beat + n.dur));
+      if (inst === 'piano' && move !== 'unison') this.comp(notes[0].beat, 0.8, 0.4, 'reply');
       if (this.mine !== 'drums') this.fill(Math.ceil(this.reply.end), move === 'lift' ? 2 : 1, 'reply');
-      if (move === 'lift') this.energy = Math.min(1, this.energy + 0.3);
+      if (move === 'lift' || move === 'unison') this.energy = Math.min(1, this.energy + 0.3);
+      if (move === 'unison') this.news.push('unison');
+      if (move === 'recall') this.news.push('remembered');
     }
     this.lastMove = move;
     this.replies++;
+    this.answers = [...this.answers, { move, by: this.chosenBy, end: this.reply.end, came: null }].slice(-MEMORY);
+  }
+
+  /** The notes of an answer: { beat, dur, midi, inst }. */
+  compose(phrase, move, now, start, inst) {
+    const by = (notes, who = inst) => notes.map((n) => ({ ...n, inst: who }));
+    const others = ['horn', 'piano', 'bass'].filter((i) => i !== this.mine);
+    const last = phrase.at(-1);
+    if (move === 'tail') {
+      const bit = phrase.slice(-3);
+      const span = last.beat - bit[0].beat;
+      const every = Math.max(1, Math.ceil(span * 2 + 1) / 2); // beats from one time to the next
+      const dir = last.step > 9 ? -1 : 1;
+      const times = every * 3 <= 8 ? 3 : 2;
+      return by(this.place(Array.from({ length: times }, (_, k) => bit.map((n) => ({
+        beat: start + k * every + n.beat - bit[0].beat, dur: Math.min(n.dur, 1), step: n.step + dir * k, odd: n.odd, src: n.n,
+      }))).flat()));
+    }
+    if (move === 'finish') {
+      const from = Math.ceil(now + 0.15);
+      const rhythm = CLOSES[Math.floor(this.rng() * CLOSES.length)];
+      const dir = last.step > 9 ? -1 : last.step < 5 ? 1 : last.step > phrase[0].step ? -1 : 1;
+      return by(this.place(rhythm.map((t, i) => {
+        const beat = this.swing(from + t);
+        const dur = i === rhythm.length - 1 ? 1.6 : (this.swing(from + rhythm[i + 1]) - beat) * 0.95;
+        return { beat, dur, step: last.step + dir * (i + 1), src: i ? undefined : last.n }; // it goes on from there
+      })));
+    }
+    if (move === 'pounce') return by(this.shape(phrase.slice(-4), 'echo', this.swing(Math.ceil((now + 0.15) * 2) / 2)));
+    if (move === 'voices') {
+      const notes = this.shape(phrase, 'echo', start);
+      const half = Math.ceil(notes.length / 2);
+      const second = others.filter((i) => i !== inst)[0];
+      return [...by(notes.slice(0, half)), ...by(notes.slice(half), second)];
+    }
+    if (move === 'bones') {
+      const main = phrase.filter((n, i) => i === 0 || Math.floor(n.beat) !== Math.floor(phrase[i - 1].beat));
+      return by(this.shape(main.map((n, i) => ({ ...n, dur: ((main[i + 1]?.beat ?? n.beat + 2) - n.beat) * 0.95 })), 'echo', start));
+    }
+    if (move === 'adorn') {
+      const full = phrase.flatMap((n, i) => {
+        const next = phrase[i + 1];
+        const gap = next ? next.beat - n.beat : 0;
+        if (gap < 0.7) return [n];
+        const step = n.step + (next.step > n.step ? 1 : -1);
+        return [{ ...n, dur: gap * 0.45 }, { beat: n.beat + gap / 2, dur: gap * 0.45, step, odd: false }];
+      });
+      return by(this.shape(full, 'echo', start));
+    }
+    if (move === 'recall') {
+      const old = this.heard.slice(0, -2); // not what they have just played: something from before
+      return by(this.shape(old[Math.floor(this.rng() * old.length)], 'echo', start));
+    }
+    if (move === 'unison') {
+      const notes = this.shape(phrase, 'echo', start);
+      if (this.mine !== 'drums') notes.forEach((n, i) => this.drum(n.beat, i === notes.length - 1 ? 'crash' : i % 2 ? 'snare' : 'kick', 0.6, 'reply'));
+      return others.flatMap((who) => by(notes, who));
+    }
+    return by(this.shape(phrase, move, start));
   }
 
   /** Who answers: never the visitor's own instrument, and a low line may get a low answer. */
@@ -334,27 +543,69 @@ export class Band {
     return this.mine === 'piano' ? 'horn' : 'piano';
   }
 
-  /** The decision: how to answer this phrase. A small model could take this over. */
+  /** Was this one of the last `n` answers? */
+  lately(move, n) { return this.answers.slice(-n).some((a) => a.move === move); }
+
+  /** The decision: how to answer this phrase. A model's advice if it came in time, else the rules. */
   choose(phrase) {
+    this.chosenBy = 'rules';
     if (this.replies === 0) return 'echo'; // the first time, be unmistakable
-    const n = phrase.length;
-    const span = phrase.at(-1).beat + phrase.at(-1).dur - phrase[0].beat;
-    const density = n / Math.max(1, span);
-    const rising = n > 1 && phrase.at(-1).step > phrase.at(-2).step;
-    const score = {
-      echo: 1 + (n <= 6 ? 0.6 : 0),
-      answer: 1 + (rising ? 0.9 : 0) + (this.turns ? 0.4 : 0),
-      lift: 0.2 + (density > 2 ? 1.2 : 0) + (this.turns >= 2 ? 0.4 : 0),
-      pad: 0.1 + (span / n > 1.5 ? 1.4 : 0),
-      space: 0.1 + (n > 14 ? 0.9 : 0),
-    };
-    if (this.mine === 'piano') score.pad = 0; // chords would be theirs to play
-    if (this.mine === 'drums') score.space = 0; // and so would a fill
-    if (this.lastMove) score[this.lastMove] *= 0.5;
-    const entries = Object.entries(score).map(([k, v]) => [k, v * v]);
+    const rules = possible(phrase, this, this.chordAt(phrase.at(-1).beat));
+    const said = this.advised(`answer ${this.lastOff}`, rules);
+    if (said) this.chosenBy = 'model';
+    // Squared, so that what fits best comes up most.
+    const weights = Object.fromEntries(Object.entries(said ?? rules).map(([k, v]) => [k, v * v]));
+    if (weights[this.lastMove]) weights[this.lastMove] *= 0.25;
+    return this.draw(weights) ?? 'echo';
+  }
+
+  /** One of these by chance, as often as it weighs. The same choice every time would get old. */
+  draw(weights) {
+    const entries = Object.entries(weights);
     let r = this.rng() * entries.reduce((s, [, v]) => s + v, 0);
-    for (const [k, v] of entries) if ((r -= v) <= 0) return k;
-    return 'echo';
+    for (const [k, v] of entries) if ((r -= v) < 0) return k;
+    return entries.at(-1)?.[0];
+  }
+
+  nextPart(b) {
+    this.section++;
+    const said = this.advised(`part ${b / this.tune.part}`, PARTS);
+    this.chosen = !!said; // and nothing of it has been played yet
+    this.planned = said ? { id: this.draw(said), energy: this.advice.energy ?? 0.5 } : null;
+    if (!said && this.parts.at(-1) === this.part.id) this.section++; // a model has just had this one
+    this.parts = [...this.parts, this.part.id].slice(-MEMORY);
+  }
+
+  // ---- a model's advice
+  //
+  // It is asked in the short quiet before a phrase counts as over, so that the answer is
+  // there when it is needed. The band never waits for it.
+
+  /** Something to ask a model now: { key, state, questions }, or null. Each thing once. */
+  wants(now) {
+    const { part } = this.tune;
+    if (now >= this.outroAt - 2) return null;
+    let key = null, slip;
+    if (this.playing && !this.down.size && now - this.lastOff >= THINK && this.replies > 0) {
+      key = `answer ${this.lastOff}`;
+      slip = () => answerSlip(this, this.melody(), now);
+    } else if (this.soloNow && this.idle(now) && !this.backing(now) && now % part >= part - 8 && now + part / 2 < this.outroAt && now - this.lastOn < FRESH) {
+      key = `part ${Math.floor(now / part) + 1}`;
+      slip = () => partSlip(this, now);
+    }
+    if (!key || key === this.asked) return null;
+    this.asked = key;
+    return { key, ...slip() };
+  }
+
+  /** What it said: `weights` by option, and for a part the energy from 0 to 1. */
+  advise(key, weights, energy) { if (key === this.asked) this.advice = { key, weights, energy }; }
+
+  /** The advice on this, kept to what is possible; null when there is none to use. */
+  advised(key, allowed) {
+    if (this.advice?.key !== key) return null;
+    const ok = Object.entries(this.advice.weights).filter(([k, v]) => k in allowed && v > 0);
+    return ok.length ? Object.fromEntries(ok) : null;
   }
 
   /** Their rhythm, with the pitches changed the way `move` asks. */
@@ -363,37 +614,50 @@ export class Band {
     const first = tail[0];
     const high = tail.reduce((s, n) => s + n.step, 0) / tail.length > 11;
     const move2 = move === 'lift' ? 2 : 0;
-    return tail.map((n, i) => {
-      const beat = start + n.beat - first.beat;
-      const ch = this.chordAt(beat);
-      let step = move === 'answer' ? 2 * first.step - n.step : n.step + move2;
-      if (high) step -= 3;
-      if (i === tail.length - 1) step = nearestChordStep(ch, step + (move === 'echo' ? -1 : 0));
-      step = Math.max(0, Math.min(17, step));
+    return this.place(tail.map((n, i) => ({
+      beat: start + n.beat - first.beat,
+      dur: Math.min(n.dur, 3),
+      step: (move === 'answer' ? 2 * first.step - n.step : n.step + move2) - (high ? 3 : 0) - (move === 'echo' && i === tail.length - 1 ? 1 : 0),
+      odd: n.odd,
+      src: n.n,
+    })));
+  }
+
+  /** Steps on the keyboard turned into notes of the chords they fall on, coming to rest on the last. */
+  place(line) {
+    return line.map((n, i) => {
+      const ch = this.chordAt(n.beat);
+      const end = i === line.length - 1;
+      const step = Math.max(0, Math.min(17, end ? nearestChordStep(ch, n.step) : n.step));
       // An odd note that passes by is kept; one to land on is not.
-      const bend = n.odd && i < tail.length - 1 ? 1 : 0;
-      return { beat, dur: Math.min(n.dur, 3), midi: noteAt(ch, step) + bend };
+      return { beat: n.beat, dur: n.dur, src: n.src, midi: noteAt(ch, step) + (n.odd && !end ? 1 : 0) };
     });
   }
 
   // ---- one beat of everybody
 
   beat(b) {
+    if (b >= this.over) { this.soloNow = null; return; }
+    for (const [id, n] of this.down) this.keepGoing(b, id, n);
+    if (b >= this.outroAt) return this.playOutro(b, b - this.outroAt);
     if (b < this.introEnd) return this.playIntro(b, INTRO - (this.introEnd - b));
-    if (b === this.introEnd) this.drum(b, 'crash', 0.6);
+    if (b === this.introEnd && this.tune.feel !== 'ballad') this.drum(b, 'crash', 0.6);
     const idle = this.idle(b);
-    if (idle && b % 32 === 0) this.section++;
+    if (idle && b % this.tune.part === 0) this.nextPart(b);
     const solo = idle ? this.soloist(b) : null;
     if (solo !== this.soloNow && (solo === 'bass' || solo === 'drums')) this.news.push(`${solo}-solo`);
     this.soloNow = solo;
     const who = this.leader(b);
-    const alone = who === 'drums' && !this.replying(b); // a drum solo: the others count, and wait
+    const alone = who === 'drums' && !this.replying(b) && !this.playing; // a drum solo by the band: the others count, and wait
 
     const form = (b % this.tune.beats) / this.tune.beats;
     let goal = 0.35 + 0.2 * Math.sin(form * Math.PI);
     if (this.playing) goal = Math.min(1, 0.35 + this.phrase.length * 0.05);
     else if (this.backing(b)) goal = Math.min(1, 0.3 + this.onsets.filter((t) => b - t < 4).length * 0.05);
-    else if (idle) goal = SET[Math.max(0, this.section) % SET.length].energy;
+    else if (idle) goal = this.part.energy;
+    if (this.tune.feel === 'ballad') goal *= 0.6;
+    goal = Math.min(1, goal + this.heat * 0.5);
+    this.heat *= 0.97;
     this.energy += (goal - this.energy) * 0.15;
 
     if (this.wasAlone && !alone) { this.drum(b, 'crash', 0.75); this.drum(b, 'kick', 0.7); } // together again
@@ -410,50 +674,172 @@ export class Band {
   playIntro(b, count) {
     if (count < 4) return this.drum(b, 'click', 0.9);
     const who = this.leader(b);
+    const { bass, piano, drums } = this.intro;
+    if (count >= bass) this.playBass(b, who);
+    if (count >= piano) this.playComp(b, who);
+    if (count >= drums) this.playDrums(b, who, false);
+    if (this.intro === INTROS.drums && count === 4 && !(this.mine === 'drums' && who)) this.playDrumIntro(b);
+  }
+
+  /** Three bars of drums: a bar said, said again lower, and a roll up to the band. */
+  playDrumIntro(b) {
+    const rhythm = BEATS[Math.floor(this.rng() * BEATS.length)];
+    for (const bar of [0, 1]) {
+      rhythm.forEach((t, i) => this.drum(this.swing(b + bar * 4 + t), i % 3 === 2 ? 'kick' : ['snare', 'tom', 'floor'][bar + (i % 2)], 0.5 + 0.2 * this.rng(), 'solo'));
+      for (const t of [1, 3]) this.drum(b + bar * 4 + t, 'hat', 0.5, 'solo');
+    }
+    for (let i = 0; i < 12; i++) this.drum(b + 8 + i / 3, i < 6 ? 'snare' : i < 9 ? 'tom' : 'floor', 0.3 + i * 0.045, 'solo');
+  }
+
+  /** The last turn round the chords, and the last chord. */
+  playOutro(b, i) {
+    if (i === 0) {
+      this.override = null;
+      this.soloFrom = 0;
+      this.news.push('tag');
+    }
+    this.soloNow = this.playing || i >= 8 ? null : this.mine === 'horn' ? 'piano' : 'horn';
+    if (i > 8) return;
+    if (i === 8) return this.land(b);
+    const who = this.leader(b);
+    this.energy += ((this.tune.feel === 'ballad' ? 0.25 : 0.8) - this.energy) * 0.2;
     this.playBass(b, who);
+    this.playComp(b, who);
     this.playDrums(b, who, false);
-    if (count >= 8) this.playComp(b, who);
+    if (i === 0 && this.soloNow) this.playSolo(b);
+    if (i === 7 && this.tune.feel !== 'ballad') this.fill(b, 1, 'end');
+  }
+
+  /** Everybody on the last chord, together. */
+  land(b) {
+    const ch = this.written(b).chord;
+    const push = (beat, dur, inst, midis, vel) => this.queue.push({ beat, dur, inst, tag: 'end', vel, midis });
+    const low = this.near(ch.root);
+    const chord = voicing(ch, this.lastVoicing, 74);
+    const top = noteAt(ch, nearestChordStep(ch, 11));
+    const slow = this.tune.feel === 'ballad';
+    if (this.endingKind === 'plink') {
+      // Three small chords up high, as Count Basie liked to end, and then the whole band once.
+      push(b, 1.5, 'bass', [low], 0.8);
+      this.drum(b, 'kick', 0.5, 'end');
+      for (const t of [1, 2, 3]) push(b + t, 0.25, 'piano', voicing(ch, null, 74).map((m) => m + 12), 0.3);
+    }
+    const at = this.endingKind === 'plink' ? this.swing(this.lastHit) : b;
+    const long = slow ? 5 : this.endingKind === 'ring' ? 4 : 0.35;
+    if (slow) chord.forEach((m, i) => push(at + i * 0.14, long, 'piano', [m], 0.5)); // one finger after another
+    else push(at, long, 'piano', chord, 0.85);
+    push(at, long, 'bass', [low], 0.9);
+    if (this.mine !== 'horn' || b - this.lastOn > 12) push(at + (slow ? 1 : 0), slow ? 3.5 : long, 'horn', [top], 0.75); // the last word is the visitor's, if they are there
+    if (slow) { this.drum(at, 'swish', 0.6, 'end'); this.drum(at + 1, 'splash', 0.35, 'end'); return; }
+    this.drum(at, 'kick', 0.9, 'end');
+    this.drum(at, long > 1 ? 'crash' : 'snare', 0.8, 'end');
+    if (long > 1) for (let i = 0; i < 8; i++) this.drum(at + 0.5 + i / 3, i % 2 ? 'floor' : 'snare', 0.35 - i * 0.03, 'end');
+  }
+
+  /** A key is still down: its player goes on by itself. Not when they solo, and not from a note played off on purpose. */
+  keepGoing(b, id, held) {
+    if (this.role !== 'back' || b < this.introEnd - INTRO + 4 || b >= this.outroAt + 8) return; // not into the count, or the last chord
+    if (this.mine === 'drums') {
+      const hit = KIT[held.step];
+      for (const t of GROOVE[hit]) {
+        const beat = this.swing(b + (t % 1));
+        if (Math.floor(t) !== b % 4 || beat < held.beat + HOLD) continue;
+        this.queue.push({ beat, dur: 0.2, inst: 'drums', tag: 'hand', by: id, hit, vel: (t % 1 ? 0.5 : 0.65) + (held.odd ? 0.25 : 0) });
+      }
+    } else if (this.mine === 'bass' && !held.odd && b >= held.beat + HOLD) {
+      this.walking = id;
+      this.walk(b, 'hand', held.midi - 24);
+    }
   }
 
   playBass(b, who) {
     if (who === 'bass' || (this.mine === 'bass' && this.backing(b))) return;
-    const { start, length } = this.tune.at(b);
+    this.walk(b, 'walk');
+  }
+
+  /** One beat of a bass line. With `around`, it stays near that note. */
+  walk(b, tag, around) {
+    const near = (pc) => this.near(pc, around);
+    const { start, length } = this.written(b);
     const ch = this.chordAt(b);
     const i = b - start;
+    const { feel } = this.tune;
+    if (feel !== 'swing') {
+      // Half as many notes: the root and the fifth. In a bossa each is led into by a short one.
+      if (b % 2) return;
+      const midi = near(i === 0 || (this.override && this.lastBassChord !== ch) ? ch.root : noteAt(ch, nearestChordStep(ch, 4)) % 12);
+      this.lastBassChord = ch;
+      this.lastBass = midi;
+      const push = (beat, dur, m, vel) => this.queue.push({ beat, dur, inst: 'bass', tag, vel, midis: [m] });
+      push(b, feel === 'bossa' ? 1.35 : 1.85, midi, 0.8);
+      if (feel === 'bossa') push(b + 1.5, 0.45, near(this.written(b + 2).start === b + 2 ? this.written(b + 2).chord.root : midi % 12), 0.55);
+      else if (this.rng() < 0.2) push(this.swing(b + 1.5), 0.4, midi, 0.45);
+      return;
+    }
     let midi;
     if (i === 0 || (this.override && this.lastBassChord !== ch)) {
-      midi = this.near(ch.root);
+      midi = near(ch.root);
     } else if (i === length - 1) {
-      const next = this.near(this.tune.at(b + 1).chord.root);
+      const next = near(this.written(b + 1).chord.root);
       midi = next + (this.rng() < 0.5 ? 1 : -1);
     } else {
       const step = nearestChordStep(ch, i === 1 ? 2 + Math.floor(this.rng() * 3) : 4);
-      midi = this.near(noteAt(ch, step) % 12);
+      midi = near(noteAt(ch, step) % 12);
     }
     this.lastBassChord = ch;
     this.lastBass = midi;
-    this.queue.push({ beat: b, dur: 0.9, inst: 'bass', tag: 'walk', vel: 0.75 + 0.15 * this.rng(), midis: [midi] });
+    this.queue.push({ beat: b, dur: 0.9, inst: 'bass', tag, vel: 0.75 + 0.15 * this.rng(), midis: [midi] });
     if (this.rng() < 0.08) {
-      this.queue.push({ beat: this.swing(b + 0.5), dur: 0.3, inst: 'bass', tag: 'walk', vel: 0.45, midis: [midi] });
+      this.queue.push({ beat: this.swing(b + 0.5), dur: 0.3, inst: 'bass', tag, vel: 0.45, midis: [midi] });
     }
   }
 
-  near(pc) {
+  near(pc, around = this.lastBass) {
     let best = 36;
-    for (let m = 28; m <= 50; m++) {
-      if (m % 12 === pc && (best % 12 !== pc || Math.abs(m - this.lastBass) < Math.abs(best - this.lastBass))) best = m;
+    for (let m = 28; m <= (around > 50 ? 60 : 50); m++) {
+      if (m % 12 === pc && (best % 12 !== pc || Math.abs(m - around) < Math.abs(best - around))) best = m;
     }
     return best;
+  }
+
+  /** Under a visitor at the drums: hardly heard, but it shows where the beat is. */
+  keepPulse(b) {
+    if (this.tune.feel === 'ballad') return this.drum(b, 'sweep', 0.35);
+    this.drum(b, 'ride', 0.18);
+    if (b % 2) this.drum(b, 'hat', 0.3);
   }
 
   playDrums(b, who, alone) {
     const e = this.energy;
     const back = b % 2 === 1;
-    if (this.mine === 'drums' && (this.playing || this.backing(b))) return;
+    if (this.quiet && b >= this.quiet.from) {
+      if (b < this.quiet.until) return;
+      this.quiet = null;
+      this.drum(b, 'crash', 0.6);
+      this.drum(b, 'kick', 0.6);
+    }
+    if (this.mine === 'drums' && (this.playing || this.backing(b))) return this.keepPulse(b);
     if (alone || who === 'bass') {
       // Only enough to keep the place.
       if (back) this.drum(b, 'hat', 0.45);
-      if (who === 'bass' && b % 4 === 0) this.drum(b, 'ride', 0.25);
+      if (who === 'bass' && (this.playing || b % 4 === 0)) this.drum(b, 'ride', 0.25); // a visitor gets every beat
+      return;
+    }
+    const { feel, part } = this.tune;
+    if (b % part === part - 1 && feel !== 'ballad') this.fill(b, 1, 'time');
+    if (b % part === 0) this.drum(b, feel === 'ballad' ? 'splash' : 'crash', feel === 'ballad' ? 0.25 : 0.3 + 0.3 * e);
+    if (feel === 'ballad') {
+      this.drum(b, b % 2 ? 'swish' : 'sweep', 0.5 + 0.2 * e);
+      if (back) this.drum(b, 'hat', 0.3);
+      if (this.rng() < 0.25 + this.heat) this.drum(this.swing(b + 0.5), 'tap', 0.2);
+      if (b % 4 === 0) this.drum(b, 'feather', 0.3);
+      return;
+    }
+    if (feel === 'bossa') {
+      for (const t of [0, 0.5]) this.drum(b + t, e > 0.6 ? 'ride' : 'hat', (t ? 0.22 : 0.36) + 0.12 * e);
+      for (const t of CLAVE) if (Math.floor(t) === b % 8) this.drum(b + (t % 1), 'rim', 0.55);
+      if (b % 2 === 0) this.drum(b, 'kick', 0.3 + 0.15 * e);
+      else this.drum(b + 0.5, 'feather', 0.4);
       return;
     }
     this.drum(b, 'ride', back ? 0.6 : 0.45);
@@ -464,18 +850,22 @@ export class Band {
     this.drum(b, 'sweep', 0.35 + 0.2 * e);
     if (b % 4 === 0) this.drum(b, 'kick', 0.25 + 0.2 * e);
     if (this.rng() < 0.1 + e * 0.25) this.drum(this.swing(b + 0.5), 'snare', 0.15 + 0.3 * e * this.rng());
-    if (b % 32 === 31) this.fill(b, 1, 'time');
-    if (b % 32 === 0) this.drum(b, 'crash', 0.3 + 0.3 * e);
   }
 
-  drum(beat, hit, vel, tag = 'time') { this.queue.push({ beat, dur: 0.2, inst: 'drums', tag, hit, vel }); }
+  drum(beat, hit, vel, tag = 'time') {
+    const e = { beat, dur: 0.2, inst: 'drums', tag, hit, vel };
+    this.queue.push(e);
+    return e;
+  }
 
   fill(b, beats, tag) {
+    const all = [];
     for (let i = 0; i < beats; i++) {
       for (const f of [0, 1 / 3, 2 / 3]) {
-        if (f === 0 || this.rng() < 0.7) this.drum(b + i + f, this.rng() < 0.75 ? 'snare' : 'kick', 0.3 + 0.3 * this.rng(), tag);
+        if (f === 0 || this.rng() < 0.7) all.push(this.drum(b + i + f, this.rng() < 0.75 ? 'snare' : 'kick', 0.3 + 0.3 * this.rng(), tag));
       }
     }
+    return all;
   }
 
   playDrumSolo(b) {
@@ -494,13 +884,24 @@ export class Band {
   }
 
   playComp(b, who) {
-    const pos = b % 4;
-    if (pos === 0 || !this.compBar.length) this.compBar = COMP[Math.floor(this.rng() * COMP.length)];
+    const { feel } = this.tune;
+    const bossa = feel === 'bossa';
+    const patterns = bossa ? BOSSA_COMP : COMP;
+    const pos = b % (bossa ? 8 : 4);
+    if (pos === 0 || !this.compBar.length) this.compBar = patterns[Math.floor(this.rng() * patterns.length)];
     if (this.mine === 'piano' && this.backing(b)) return;
     if (this.replying(b) && (who !== 'horn')) return;
+    if (this.playing && who === 'drums') { // short chords, always in the same places, with room around them
+      for (const t of [0, 1.5, 6.5]) if (Math.floor(t) === b % 8) this.comp(this.swing(b + (t % 1)), 0.3, 0.5, 'comp');
+      return;
+    }
     if (who === 'piano' && !this.playing && this.rng() < 0.5) return; // the left hand, now and then
     const busy = this.playing;
-    const chance = who === 'bass' ? 0.12 : busy ? 0.4 : 0.85;
+    const chance = who === 'bass' && !busy ? 0.12 : busy ? 0.4 : 0.85;
+    if (feel === 'ballad') { // long chords, one to each that is written
+      if (b === this.written(b).start && this.rng() < chance + 0.15) this.comp(b, this.written(b).length * 0.9, busy ? 0.3 : 0.42, 'comp');
+      return;
+    }
     for (const p of this.compBar) {
       if (Math.floor(p) !== pos) continue;
       // Room for the visitor: fewer chords, and softer.
@@ -515,15 +916,19 @@ export class Band {
     const ahead = beat - Math.floor(beat) > 0.45 && !this.override ? Math.ceil(beat) : beat;
     const midis = voicing(this.chordAt(ahead), this.lastVoicing, this.playing ? 69 : 74);
     this.lastVoicing = midis;
-    this.queue.push({ beat, dur, inst: 'piano', tag, vel, midis });
+    const e = { beat, dur, inst: 'piano', tag, vel, midis };
+    this.queue.push(e);
+    return e;
   }
 
   playSolo(b) {
     const inst = this.soloNow;
     const lower = inst === 'bass' ? 24 : 0;
     const end = b - (b % 16) + 16; // the next player may come in here
-    const push = (beat, dur, midi, vel) => {
-      if (beat < end) this.queue.push({ beat, dur, inst, tag: 'solo', vel, midis: [midi - lower] });
+    const line = -(b + 1); // below nothing, so that it is never the number of an answer
+    const push = (beat, dur, midi, vel, from) => {
+      if (beat < end) this.queue.push({ beat, dur, inst, tag: 'solo', vel, midis: [midi - lower], line, by: this.chosen ? 'model' : 'rules', ...from });
+      this.chosen = false;
     };
     if (this.rng() < 0.15) { // breathe; at the bass, on a low note that holds the others up
       if (inst === 'bass') push(b, 2.5, this.near(this.chordAt(b).root) + lower, 0.8);
@@ -532,24 +937,24 @@ export class Band {
     this.soloFrom = b + 8;
     if (this.remembered?.length > 2 && this.rng() < 0.4) {
       // Something the visitor played, turned over.
-      const start = b + (this.remembered[0].beat % 1);
-      for (const n of this.shape(this.remembered, this.rng() < 0.5 ? 'echo' : 'answer', start)) push(n.beat, n.dur, n.midi, 0.7);
+      const start = b + (this.remembered[0].beat % 1), made = ++this.lines;
+      for (const n of this.shape(this.remembered, this.rng() < 0.5 ? 'echo' : 'answer', start)) push(n.beat, n.dur, n.midi, 0.7, { line: made, src: n.src, how: 'recall' });
       this.news.push('remembered');
       return;
     }
-    const line = LINES[Math.floor(this.rng() * LINES.length)];
+    const rhythm = LINES[Math.floor(this.rng() * LINES.length)];
     let dir = this.rng() < 0.5 ? 1 : -1;
     let step = this.soloStep;
-    line.forEach((t, i) => {
+    rhythm.forEach((t, i) => {
       if (step > 14) dir = -1;
       else if (step < 4) dir = 1;
       else if (this.rng() < 0.25) dir = -dir;
       step += dir * (this.rng() < 0.2 ? 2 : 1);
       const beat = this.swing(b + t);
       const ch = this.chordAt(beat);
-      const last = i === line.length - 1;
+      const last = i === rhythm.length - 1;
       if (last || t % 1 === 0) step = nearestChordStep(ch, step);
-      const gap = last ? 1.6 : this.swing(b + line[i + 1]) - beat;
+      const gap = last ? 1.6 : this.swing(b + rhythm[i + 1]) - beat;
       push(beat, Math.min(gap * 0.95, 1.8), noteAt(ch, step), t % 1 ? 0.75 : 0.6);
     });
     this.soloStep = step;
