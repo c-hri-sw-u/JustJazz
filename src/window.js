@@ -43,18 +43,18 @@ export function place(width, from, floor) {
 
 const between = (a, b) => a + Math.random() * (b - a);
 
-/** What stands across the street, another every time: a row of houses and a tree or two, or up to four trees alone. */
+/** What stands across the street, another every time: a row of houses and a tree or two, or two to four trees alone. */
 export function across() {
   const houses = [], trees = [];
   if (Math.random() < 0.5) {
-    // The corners keep clear of the lamp and the upright bar, and the roofs of the level one.
+    // The corners keep clear of the lamp.
     const corners = [-0.35, between(0.1, 0.2), between(0.62, 0.7), between(0.84, 0.92), 1.3];
     let tall = Math.random() < 0.5;
     for (let i = 0; i < 4; i++, tall = !tall) houses.push([corners[i], corners[i + 1], tall ? between(-0.42, -0.28) : between(-0.15, -0.08)]);
   }
-  // There are four places for a tree, where its trunk shows. With no houses there is at least one.
-  const places = [[0.385, 0.405], [0.6, 0.67], [0.75, 0.79], [0.87, 0.94]].sort(() => Math.random() - 0.5);
-  const many = houses.length ? any([0, 1, 2]) : any([1, 2, 3, 4]); // beside houses, more would be a crowd
+  // There are four places for a tree, where its trunk shows.
+  const places = [[0.385, 0.42], [0.54, 0.6], [0.71, 0.77], [0.87, 0.94]].sort(() => Math.random() - 0.5);
+  const many = houses.length ? any([1, 2]) : any([2, 3, 4]); // never one thing alone, nor a crowd
   for (const [a, b] of places.slice(0, many)) trees.push({ kind: any(a < 0.5 || trees.some((t) => t.kind === 'big') ? ['slim', 'small'] : ['slim', 'small', 'big']), at: between(a, b), size: between(0.88, 1.08) });
   const far = ['small', 'slim', 'big'];
   trees.sort((a, b) => far.indexOf(a.kind) - far.indexOf(b.kind)); // the big ones are nearest
@@ -80,7 +80,7 @@ const LEAP = 0.55; // seconds in the air
 /** A cat that jumps up on the sill, sits and looks in for `stay` seconds, and jumps down again. */
 export const visitor = () => {
   const to = any([-1, 1]);
-  return { to, u: to > 0 ? between(0.2, 0.22) : between(0.66, 0.74), age: 0, stay: between(10, 18) };
+  return { to, u: between(0.22, 0.74), age: 0, stay: between(10, 18) };
 };
 /** How far below the sill it is (above it, less than 0), and how stretched. */
 export function leap({ age, stay }) {
@@ -223,16 +223,9 @@ export class Window {
     if (this.cat) this.sitter(g, crayon, bare, this.cat, ink, P(this.cat.u, SILL, THICK), h * size(this.cat.u), beat, w);
     g.restore();
 
-    // ---- the window itself: its bars, and how thick the wall is
+    // ---- the window itself: how thick the wall is
     crayon.draw(line([P(0, SILL, THICK), P(0, TOP, THICK), P(1, TOP, THICK)]), thin, ink);
     crayon.draw(line([P(0, TOP), P(0, TOP, THICK)]), thin, ink);
-    const half = 0.447; // the middle of the glass we can see: the wall hides some of it at the near side
-    // Each bar is a length of wood: its face, and the side of it that is turned to us.
-    const out = THICK - 0.014, u0 = half - 0.018, u1 = half + 0.017, v0 = -0.21, v1 = -0.184;
-    shape([P(0, v1, out), P(1.1, v1, out), P(1.1, v1, THICK), P(0, v1, THICK)]);
-    shape(box(0, v0, 1.1, v1, out));
-    shape([P(u1, TOP, out), P(u1, SILL, out), P(u1, SILL, THICK), P(u1, TOP, THICK)]);
-    shape(box(u0, TOP, u1, SILL, out));
     shape([P(0, SILL), P(1, SILL), P(1, SILL, THICK), P(0, SILL, THICK)]);
     g.restore();
     crayon.draw(line(hole, true), thick, ink);
@@ -265,7 +258,7 @@ export class Window {
       g.translate(-0.095, 0.15); // close against their back, leaning a little away from the head
       g.rotate(-0.13);
       g.translate(0.17, -0.11);
-const half = [[0.026, -0.2], [0.03, -0.12], [0.034, -0.03], [0.075, 0.015], [0.085, 0.07], [0.06, 0.125], [0.095, 0.19], [0.1, 0.25], [0.06, 0.31]];
+      const half = [[0.026, -0.2], [0.03, -0.12], [0.034, -0.03], [0.075, 0.015], [0.085, 0.07], [0.06, 0.125], [0.095, 0.19], [0.1, 0.25], [0.06, 0.31]];
       part(curve([...half.map(([a, b]) => [-0.17 + a, b]), ...half.map(([a, b]) => [-0.17 - a, b]).reverse()], true), c.box);
       crayon.draw(curve([[-0.232, 0.07], [-0.215, 0.125], [-0.24, 0.19], [-0.24, 0.24]]), L * 0.7, ink); // the edge of its lid
       g.restore();

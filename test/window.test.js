@@ -12,16 +12,16 @@ test('there is a window only where the page has room for it', () => {
   }
 });
 
-test('what stands across the street is another every time, and never nothing', () => {
+test('what stands across the street is another every time, and never one thing alone', () => {
   const seen = new Set();
   for (let i = 0; i < 2000; i++) {
     const { houses, trees } = across();
     seen.add(`${houses.length ? 'houses' : 'none'} ${trees.length}`);
-    assert.ok(houses.length || trees.length);
+    assert.ok(trees.length >= (houses.length ? 1 : 2));
     assert.ok(trees.filter((t) => t.kind === 'big').length < 2);
-    for (const { at } of trees) assert.ok(at < 0.41 || at > 0.59, 'no trunk is behind the upright bar');
+    for (const { at } of trees) assert.ok(at > 0.38, 'no trunk is behind the lamp');
   }
-  assert.equal(seen.size, 7, 'houses with two trees at most, or one to four trees alone');
+  assert.equal(seen.size, 5, 'houses with one or two trees, or two to four trees alone');
 });
 
 test('nobody wears two things of one colour, and umbrellas are for the rain', () => {
