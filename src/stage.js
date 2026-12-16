@@ -141,16 +141,14 @@ export class Stage {
   arrange() {
     const { clientWidth: w, clientHeight: h } = this.canvas;
     this.strip = strip(w, h);
-    const above = (this.strip.above ?? 0) * this.room;
-    const tall = this.strip.behind ? h : h - above - this.strip.height * this.room;
-    this.fit = layout(w, tall);
-    if (this.room) { // slides there as the music starts
-      const { left, scale, ...rest } = beside(w, tall), by = (a, b) => a + (b - a) * this.room;
-      this.fit = { ...rest, left: by(this.fit.left, left), scale: by(this.fit.scale, scale) };
-    }
-    this.fit.top += above;
+    // Where everyone stands before the music, and once it has started. They slide straight
+    // from the one to the other.
+    const above = this.strip.above ?? 0;
+    const then = beside(w, this.strip.behind ? h : h - above - this.strip.height);
+    then.top += above;
+    const first = layout(w, h), by = (a, b) => a + (b - a) * this.room;
+    this.fit = Object.fromEntries(Object.keys(then).map((k) => [k, typeof then[k] === 'number' ? by(first[k], then[k]) : then[k]]));
     // The window, where it will be once the band has moved up.
-    const then = beside(w, h - this.strip.height);
     this.view = above || this.strip.behind ? null : place(w, then.left + 1550 * then.scale, this.strip.top - 10);
   }
 
