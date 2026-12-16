@@ -29,6 +29,7 @@
 import { noteAt, nearestChordStep, stepOf, isOdd, reharmonise, voicing } from './music.js';
 import { PARTS, possible } from './moves.js';
 import { answerSlip, partSlip } from './slip.js';
+import { pick } from './carols.js';
 import { compose, motifFrom, unitFrom, fit, themeBars } from './theme.js';
 
 const PHRASE_GAP = 0.9; // beats of quiet that end a phrase
@@ -165,6 +166,8 @@ export class Band {
     this.intro = INTROS.band;
     this.theme = null; // the melody of this tune: { units, seeded }
     this.singers = ['horn']; // who plays it
+    this.carols = false; // is it Christmas? Then the theme is a carol, and the solos are made of carols
+    this.turning = false; // it has just become so, or stopped, in the middle of the theme
     this.fresh = false; // it has just been made from something of the visitor's, and not been heard yet
     this.themeLine = null; // its number among the lines, this time
     this.said = []; // the last lines the band played: { inst, kind, notes, root }, for when somebody claps
@@ -218,7 +221,12 @@ export class Band {
   get intros() { return INTRO * this.tune.bar; }
 
   /** What the tune says at a beat: its form, or its ending. */
-  written(beat) { return beat >= this.outroAt - 1e-6 ? this.ending(beat) : this.tune.at(beat); }
+  written(beat) {
+    if (beat >= this.outroAt - 1e-6) return this.ending(beat);
+    if (!this.theme?.at || !this.inTheme(beat)) return this.tune.at(beat);
+    const from = this.themeFrom(beat), got = this.theme.at(beat - from); // a carol brings its own chords
+    return { ...got, start: got.start + from };
+  }
 
   chordAt(beat) {
     if (this.override && beat < this.override.until) return this.override.chord;
@@ -260,8 +268,25 @@ export class Band {
     if (!this.theme || beat < this.introEnd || beat >= this.outroAt) return false;
     return beat < this.introEnd + this.themeBeats || beat >= this.outroAt - this.themeBeats;
   }
-  /** Can the visitor still begin the tune? A phrase that ends by now becomes its theme. */
-  open(beat) { return !!this.theme && beat < this.introEnd + 2 * this.bar; }
+  /** Where it began, this time. */
+  themeFrom(beat) { return beat >= this.outroAt - this.themeBeats ? this.outroAt - this.themeBeats : this.introEnd; }
+  /** A theme for this tune: made up, or at Christmas a carol. */
+  newTheme() {
+    this.theme = this.carols ? pick(this.tune, this.rng, this.lastCarol) : compose(this.tune, this.rng);
+    this.lastCarol = this.theme.carol ?? this.lastCarol;
+    this.themeLine = null;
+    this.turning = false;
+  }
+  /** Christmas, or not. At once, but a theme that is being played goes on to the end of its two bars. */
+  christmas(on) {
+    if (on === this.carols) return;
+    this.carols = on;
+    if (!this.theme) return;
+    if (this.inTheme(this.nextBeat)) this.turning = true;
+    else this.newTheme();
+  }
+  /** Can the visitor still begin the tune? A phrase that ends by now becomes its theme. A carol is one already. */
+  open(beat) { return !!this.theme && !this.carols && beat < this.introEnd + 2 * this.bar; }
   /** Who plays it now: not on the visitor's own instrument, if they are about. */
   get themeFor() {
     const others = this.singers.filter((i) => i !== this.mine || this.nextBeat - this.lastOn > 32);
@@ -277,14 +302,14 @@ export class Band {
   playTheme(b, unit, last = false) {
     if (this.themeLine === null) {
       this.themeLine = this.theme.seeded ? ++this.lines : -(b + 1);
-      this.news.push(last ? 'head-out' : 'head');
+      if (!this.theme.carol) this.news.push(last ? 'head-out' : 'head'); // a carol is called by its name
     }
     this.fresh = false;
-    const who = this.themeFor, line = fit(unit, (t) => this.chordAt(this.swing(b + t)));
+    const who = this.themeFor, line = this.theme.carol && this.inTheme(b) ? unit : fit(unit, (t) => this.chordAt(this.swing(b + t))); // a carol as it is written, on its own chords
     this.keep(who[0], 'theme', line.map((n) => ({ ...n, beat: this.swing(b + n.t) })));
     for (const { t, dur, midi, src } of line) {
       who.forEach((inst, i) => this.queue.push({
-        beat: this.swing(b + t), dur: this.swing(b + t + dur) - this.swing(b + t), inst, tag: 'solo', vel: i ? 0.55 : 0.8, midis: [midi], line: this.themeLine, how: 'theme', by: 'rules', ...(src === undefined ? {} : { src }),
+        beat: this.swing(b + t), dur: this.swing(b + t + dur) - this.swing(b + t), inst, tag: 'solo', vel: i ? 0.55 : 0.8, midis: [midi], line: this.themeLine, how: 'theme', by: 'rules', ...(this.theme.carol ? { carol: this.theme.carol } : {}), ...(src === undefined ? {} : { src }),
       }));
     }
   }
@@ -496,10 +521,10 @@ export class Band {
     this.wasAlone = false;
     this.section = -1;
     this.soloFrom = this.turns = this.heat = 0;
-    this.theme = compose(tune, this.rng);
     this.singers = any(slow ? [['horn'], ['piano']] : [['horn'], ['piano'], ['horn', 'piano'], ['horn', 'piano']]);
     this.fresh = this.quoted = false;
-    this.themeLine = this.more = this.encore = null;
+    this.more = this.encore = null;
+    this.newTheme();
     this.said = [];
     this.liked = [];
     this.remembered &&= this.remembered.map((n) => ({ ...n, beat: n.beat - 1e4 * this.bar })); // long ago: not what they clap for now
@@ -839,6 +864,7 @@ export class Band {
     if (b === this.introEnd && this.tune.feel !== 'ballad') this.drum(b, 'crash', 0.6);
     const idle = this.idle(b);
     const theme = this.inTheme(b);
+    if (this.turning && (!theme || (b - this.themeFrom(b)) % (2 * this.bar) === 0)) this.newTheme();
     if (theme && b === Math.max(this.introEnd + this.themeBeats, this.outroAt - this.themeBeats)) this.themeLine = null; // it comes back
     // It goes on soon after the visitor, and at once with what they began.
     const sung = theme && !this.playing && !this.replying(b) && (idle || this.fresh || b - this.lastOff > 4);
@@ -868,10 +894,11 @@ export class Band {
     }
     this.playDrums(b, who, alone);
     if (theme) {
-      const at = (b - this.introEnd) % this.tune.beats, unit = 2 * this.bar;
+      const { carol } = this.theme, unit = 2 * this.bar;
+      const at = carol ? b - this.themeFrom(b) : (b - this.introEnd) % this.tune.beats;
       const back = b >= this.outroAt - this.themeBeats;
       // Near the end of it, what the visitor liked best is in it too.
-      const dear = back && b === this.outroAt - 2 * unit && this.liked.findLast((l) => l.kind !== 'theme');
+      const dear = !carol && back && b === this.outroAt - 2 * unit && this.liked.findLast((l) => l.kind !== 'theme');
       if (sung && at % unit === 0) this.playTheme(b, dear ? unitFrom(dear.notes, this.tune, this.rng) : this.theme.units[at / unit], back);
     } else if (solo === 'drums') { if (b % this.four === 0) this.playDrumSolo(b); }
     else if (solo && b % this.bar === 0 && b % this.four !== 3 * this.bar && b >= this.soloFrom) this.playSolo(b);
@@ -1194,6 +1221,12 @@ export class Band {
     return e;
   }
 
+  /** Two bars of a carol that suits this tune, as a phrase. */
+  pieceOfCarol() {
+    const units = (this.theme?.carol && this.rng() < 0.7 ? this.theme : pick(this.tune, this.rng)).units.filter((u) => u.length > 2);
+    return units[Math.floor(this.rng() * units.length)].map(({ t, dur, step }) => ({ beat: this.swing(t), dur, step, odd: false }));
+  }
+
   playSolo(b) {
     const inst = this.soloNow;
     const lower = inst === 'bass' ? 24 : 0;
@@ -1228,6 +1261,16 @@ export class Band {
       this.news.push('remembered');
       return;
     }
+    // At Christmas a solo is made of pieces of carols: turned over, or only the way they go
+    // up and down, to another rhythm.
+    const piece = this.carols ? this.pieceOfCarol() : null;
+    if (piece && this.rng() < 0.6) {
+      const way = ['echo', 'lift', 'answer', 'adorn'][Math.floor(this.rng() * 4)];
+      const notes = this.shape(way === 'adorn' ? this.adorned(piece) : piece, way === 'adorn' ? 'echo' : way, b + piece[0].beat).filter((n) => n.beat < end);
+      this.keep(inst, 'solo', notes);
+      for (const n of notes) push(n.beat, n.dur, n.midi, 0.7, { how: 'carol' });
+      return;
+    }
     const lines = LINES_FOR[this.tune.feel] ?? LINES;
     const rhythm = lines[Math.floor(this.rng() * lines.length)];
     let dir = this.rng() < 0.5 ? 1 : -1;
@@ -1238,6 +1281,7 @@ export class Band {
       else if (step < 4) dir = 1;
       else if (this.rng() < 0.25) dir = -dir;
       step += dir * (this.rng() < 0.2 ? 2 : 1);
+      if (piece) step = piece[i % piece.length].step + (i >= piece.length ? dir : 0);
       const beat = this.swing(b + t);
       const ch = this.chordAt(beat);
       const last = i === rhythm.length - 1;

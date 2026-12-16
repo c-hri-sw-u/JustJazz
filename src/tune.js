@@ -190,7 +190,7 @@ export const SONGS = {
 };
 
 /** Reads bars of `size` beats, round and round: { chord, start, length } sounding at a beat. */
-function reader(bars, size, from = 0) {
+export function reader(bars, size, from = 0) {
   return (beat) => {
     const b = Math.floor(beat + 1e-6) - from;
     const inBar = ((b % size) + size) % size;
@@ -212,6 +212,8 @@ export function arrange(id, { key = SONGS[id].keys[0], way = 0, bpm = Math.round
   return {
     id,
     key,
+    home: chord(`${key}7`).root, // of its key, from 0 for C
+    minor: !!song.minor,
     way,
     title: `${song.name} in ${key.replace('b', '♭')}${song.minor ? ' minor' : ''}`,
     style: song.style,

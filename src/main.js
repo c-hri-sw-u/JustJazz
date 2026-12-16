@@ -5,7 +5,7 @@ import { Sound } from './audio.js';
 import { Decider } from './decider.js';
 import { Stage, PLACES, COLOUR } from './stage.js';
 import { Talk } from './talk.js';
-import { Captions, answered, floor, REMEMBERED, FITTED, TAKEN, PRAISED } from './captions.js';
+import { Captions, answered, floor, REMEMBERED, FITTED, TAKEN, PRAISED, CAROL } from './captions.js';
 import * as how from './how.js';
 import * as cards from './cards.js';
 
@@ -73,6 +73,27 @@ $('theme').onclick = () => {
 };
 system.addEventListener('change', () => { if (root.dataset.mode === 'auto') setMode('auto'); });
 
+// ---- Christmas: snow and Christmas trees outside, and the band plays carols
+
+function setChristmas(on) {
+  root.classList.toggle('christmas', on);
+  stage.window.christmas = on;
+  band.christmas(on);
+  $('christmas').setAttribute('aria-pressed', on);
+}
+let wordShown;
+$('christmas').onclick = () => {
+  const on = !band.carols;
+  setChristmas(on);
+  keep('christmas', on ? 'on' : '');
+  $('wish').textContent = on ? 'Christmas' : 'No Christmas';
+  $('wish').classList.add('on');
+  clearTimeout(wordShown);
+  wordShown = setTimeout(() => $('wish').classList.remove('on'), 1400);
+  $('christmas').blur(); // so that Space goes back to muting
+};
+setChristmas(kept('christmas') === 'on');
+
 // ---- the window that explains it. The band plays on behind it, but the keys are for reading.
 
 $('help').onclick = () => { releaseAll(); how.open(decider.on); };
@@ -120,7 +141,7 @@ const wake = () => { if (!sound.running) sound.ctx.resume().catch(() => {}); };
 addEventListener('keydown', (e) => {
   if (!e.metaKey && !e.ctrlKey && !e.altKey && !['Shift', 'Tab', 'Escape', 'CapsLock'].includes(e.key)) wake();
 });
-addEventListener('click', (e) => { if (!e.target.closest('#theme, #help, .ask, #how')) wake(); });
+addEventListener('click', (e) => { if (!e.target.closest('#theme, #christmas, #help, .ask, #how')) wake(); });
 
 // ---- one tune after another, with applause in between
 
@@ -155,7 +176,7 @@ function showTune() {
   $('form').innerHTML = `<i class="end"></i>${'<i></i>'.repeat(tune.times)}<i class="end"></i>`;
   pieces = [...$('form').children];
   talk.bar = tune.bar;
-  stage.window.rain = tune.id === 'blues';
+  stage.window.blue = tune.id === 'blues';
   how.chart(tune);
 }
 how.chart(tune);
@@ -334,6 +355,10 @@ function keepTime(at) {
 function showEvent(e, at) {
   talk.hear(e, KIT.indexOf(e.hit));
   if (e.bends) tell(FITTED);
+  if (e.carol && e.line !== called) {
+    called = e.line;
+    tell(CAROL(e.carol, e.beat > (band.introEnd + band.outroAt) / 2));
+  }
   if (e.src !== undefined && e.line > told) {
     told = e.line;
     tell(e.how === 'theme' ? TAKEN(e.beat > (band.introEnd + band.outroAt) / 2) : e.tag === 'solo' ? REMEMBERED(e.inst) : answered(band.lastMove, e.inst, band.mine));
@@ -472,7 +497,7 @@ addEventListener('keydown', (e) => {
     e.preventDefault();
     setVolume((sound.muted ? 0 : sound.volume) + nudge);
   }
-  if (e.code !== 'Space' || e.repeat || e.target === $('mute') || e.target === $('speaker') || e.target === $('theme') || e.target === $('help') || e.target.closest?.('.ask')) return;
+  if (e.code !== 'Space' || e.repeat || e.target === $('mute') || e.target === $('speaker') || e.target === $('theme') || e.target === $('christmas') || e.target === $('help') || e.target.closest?.('.ask')) return;
   e.preventDefault();
   toggleMute();
 });
@@ -501,6 +526,7 @@ function showAngel() {
 const captions = new Captions();
 const say = (what) => { if (performance.now() > quietUntil) captions.teach(what, performance.now() / 1000); };
 const tell = (text) => { if (performance.now() > quietUntil) captions.put(text, performance.now() / 1000); };
+let called = null; // the last time a carol was called by its name
 let told = 0; // the last line of the band's that was spoken of
 /** Somebody has drawn round these words, about one and a half times, with a crayon. */
 function circle(el) {
@@ -571,7 +597,8 @@ function frame() {
   if (started && place === 'tune') hear(tune.id);
   showAngel();
   how.show(now, dt);
-  how.follow(started && place === 'tune' ? beat : null, ch, started ? { intro: 'The introduction.', outro: 'The ending.', over: 'Applause.' }[place] : undefined);
+  const carol = started && band.theme.carol && band.inTheme(beat); // it has chords that are not on the map
+  how.follow(started && place === 'tune' && !carol ? beat : null, ch, carol ? `${band.theme.carol}, on chords of its own.` : started ? { intro: 'The introduction.', outro: 'The ending.', over: 'Applause.' }[place] : undefined);
   if (ch.symbol !== shownChord) {
     shownChord = ch.symbol;
     keys.forEach((k, i) => {

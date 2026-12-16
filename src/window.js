@@ -2,7 +2,7 @@
 // outside: by day on light paper, by lamplight on dark. Like the angel it is a line and no
 // colour, but for the street lamp and one thing that somebody wears or carries. Now and
 // then somebody walks by, in time with the band, and some of them stop to listen. While a
-// blues is on, it rains.
+// blues is on, it rains. At Christmas it snows instead, and the trees are Christmas trees.
 //
 // The wall runs away from us to the left. A place on it is (u, v): u from 0 at the far side
 // of the window to 1 at the near one, and v up and down from the height of our eyes, with 1
@@ -26,6 +26,11 @@ const TREES = {
   slim: [0.12, 2.4, [[-0.035, 0], [-0.07, -0.07], [-0.072, -0.17], [-0.05, -0.28], [-0.012, -0.37], [0.012, -0.37], [0.05, -0.28], [0.072, -0.17], [0.068, -0.07], [0.035, 0]]],
   big: [0.05, 3, [[-0.14, -0.03], [-0.17, -0.13], [-0.11, -0.21], [-0.05, -0.285], [0.05, -0.28], [0.13, -0.2], [0.17, -0.11], [0.11, -0.02], [0, 0]]],
 };
+// At Christmas: three tiers of branches, close to the ground, and for each kind how wide and how tall.
+const FIR = [[-0.1, 0], [-0.045, -0.105], [-0.08, -0.095], [-0.035, -0.195], [-0.06, -0.188], [0, -0.3], [0.06, -0.188], [0.035, -0.195], [0.08, -0.095], [0.045, -0.105], [0.1, 0], [0.05, 0.012], [0, 0.004], [-0.05, 0.012]];
+const FIRS = { small: [1.05, 1.3], slim: [1.15, 1.85], big: [1.7, 2.1] };
+const FOOT = 0.35;
+const LIGHTS = [[-0.045, -0.03], [0.03, -0.06], [-0.02, -0.13], [0.025, -0.165], [-0.005, -0.225]];
 const STARS = [[0.08, -0.47], [0.33, -0.5], [0.47, -0.42], [0.7, -0.4], [0.78, -0.52], [0.95, -0.45]];
 // People are drawn small and then enlarged, so their curves need more points to be smooth.
 const fine = (make, k) => (...args) => make(...args).map(([x, y]) => [x / k, y / k]);
@@ -101,7 +106,8 @@ export class Window {
   constructor() {
     this.walkers = [];
     this.across = across();
-    this.rain = false;
+    this.christmas = false;
+    this.blue = false; // is a blues on?
     this.thrill = 0.25; // how exciting the music is, from 0 to 1: band.js says
     this.next = 3; // seconds until somebody comes
     this.cat = null;
@@ -109,6 +115,8 @@ export class Window {
     this.glow = 0; // of the lamp
     this.since = 0; // seconds since it got dark
   }
+
+  get rain() { return this.blue && !this.christmas; }
 
   step(dt, beats, dark) {
     this.since = dark ? this.since + dt : 0;
@@ -171,7 +179,7 @@ export class Window {
     g.globalAlpha = dim;
     const glass = box(0, TOP, 1.2, SILL, THICK);
     clip(glass);
-    if (look === 'dark' && !this.rain) {
+    if (look === 'dark' && !this.rain && !this.christmas) {
       g.fillStyle = ink;
       STARS.forEach(([u, v], i) => { g.globalAlpha = alpha * (0.55 + 0.4 * Math.sin((calm ? 0 : now) * 1.3 + i * 2)); dot(P(u, v), w / 130 + (i % 2) * 0.5); });
       g.globalAlpha = dim;
@@ -185,6 +193,7 @@ export class Window {
       }
     }
     this.across.trees.forEach(({ kind, at: u, size: k }, i) => { // each moves in the wind in its own time
+      if (this.christmas) return this.fir(g, crayon, bare, kind, (x, y) => P(u + x * k, y), k, i, c, ink, thin, alpha, calm ? 0 : now, dim);
       const [v, trunk, leaves] = TREES[kind], sway = calm ? 0 : Math.sin(now * 0.8 + i * 1.9) * 0.03;
       crayon.draw(line([P(u, 0.6), P(u, v - 0.05)]), thin * trunk, ink);
       const all = through(leaves.map(([x, y]) => P(u + (x - sway * y) * k, v + y * k)), true);
@@ -221,6 +230,18 @@ export class Window {
       }
       g.stroke();
     }
+    if (this.christmas) {
+      g.globalAlpha = alpha * (look === 'dark' ? 0.85 : 0.75);
+      g.strokeStyle = g.fillStyle = ink;
+      g.lineWidth = thin * 0.6;
+      for (let i = 0; i < 34; i++) { // each drifts down in a place of its own; the larger ones are nearer, and faster
+        const near = (i % 4) / 3, fall = ((calm ? 0 : now) * (0.1 + near * 0.07) + i * i * 0.137) % 1.08;
+        const [x, y] = P(((i * 0.6180) % 1.1) - 0.05 + Math.sin(fall * 9 + i) * 0.02, TOP - 0.03 + fall);
+        g.beginPath();
+        g.arc(x, y, thin * (0.55 + near * 0.6), 0, 7);
+        if (look === 'dark') g.fill(); else { g.save(); g.fillStyle = '#fffef9'; g.fill(); g.restore(); g.stroke(); } // white on white paper needs an edge
+      }
+    }
     if (this.cat) this.sitter(g, crayon, bare, this.cat, ink, P(this.cat.u, SILL, THICK), h * size(this.cat.u), beat, w);
     g.restore();
 
@@ -238,6 +259,26 @@ export class Window {
     shape([P(-0.14, low, near), P(1.1, low, near), P(1.1, low + 0.045, near), P(-0.14, low + 0.045, near)], null, thick);
     g.restore();
     crayon.count = count;
+  }
+
+  /** A Christmas tree: an outline like the others, with a star and a few lights that take turns. */
+  fir(g, crayon, bare, kind, at, size, i, c, ink, thin, alpha, now, dim) {
+    const [wide, tall] = FIRS[kind], put = ([x, y]) => at(x * wide, FOOT + y * tall * size);
+    crayon.draw(line([at(0, 0.6), at(0, FOOT - 0.02)]), thin * 2.4, ink);
+    const all = line(FIR.map(put), true);
+    bare(all);
+    crayon.draw([...all, all[0], all[1]], thin);
+    LIGHTS.forEach((p, j) => {
+      g.globalAlpha = alpha * (0.65 + 0.35 * Math.sin(now * 2.2 + j * 2.1 + i));
+      g.fillStyle = c.bright[(i + j) % 4];
+      g.beginPath();
+      g.arc(...put(p), thin * 1.15, 0, 7);
+      g.fill();
+    });
+    g.globalAlpha = alpha;
+    const [x, y] = put([0, -0.305]), r = thin * 3.4;
+    crayon.fill(Array.from({ length: 10 }, (_, k) => [x + Math.sin(k * Math.PI / 5) * (k % 2 ? r * 0.48 : r), y - Math.cos(k * Math.PI / 5) * (k % 2 ? r * 0.48 : r)]), c.bright[2], [0, 0]);
+    g.globalAlpha = dim;
   }
 
   /** Somebody, an outline with eyes, seen from the side, or from the front while they listen. 1 is the height of the window. */

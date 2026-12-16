@@ -102,7 +102,7 @@ export class Talk {
     }
     if (e.how === 'theme' && e.src === undefined && !this.tied.has(e.line) && this.named !== e.line) {
       this.named = e.line;
-      this.labels.push({ beat: e.beat, text: 'The tune' });
+      this.labels.push({ beat: e.beat, text: e.carol ? `🎄 ${e.carol}` : 'The tune' });
     }
     if (e.how === 'liked' && this.named !== e.line) {
       this.named = e.line;

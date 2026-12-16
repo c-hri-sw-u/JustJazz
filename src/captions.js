@@ -24,6 +24,7 @@ const ANSWERS = {
 export const answered = (move, inst, mine) => ANSWERS[move](NAMES[inst] ?? 'band', mine === 'drums' ? 'rhythm' : 'line');
 export const REMEMBERED = (inst) => `The ${NAMES[inst]} remembers something you played.`;
 export const TAKEN = (back) => (back ? 'The tune you began comes back.' : 'The band makes the tune out of what you played.');
+export const CAROL = (name, back) => (back ? `${name} once more. They are nearly done.` : `This one begins with “${name}”.`);
 /** They clapped for what this player did, who now goes on with it, or comes back to it later. */
 export const PRAISED = (inst, goesOn, own = false) => {
   if (own) return 'You liked your own line. The band will keep it.';

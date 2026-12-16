@@ -43,7 +43,7 @@ test('the cat jumps up, sits, and jumps down again, and is not out in the rain',
   let came = 0, was = false;
   for (let t = 0; t < 600; t += 0.05) { window.step(0.05, 0.1, false); if (window.cat && !was) came++; was = !!window.cat; }
   assert.ok(came >= 6 && came <= 15, `${came} times in ten minutes`);
-  window.cat = visitor(); window.rain = true;
+  window.cat = visitor(); window.blue = true;
   for (let t = 0; t < 4; t += 0.05) window.step(0.05, 0.1, false);
   assert.equal(window.cat, null);
   for (let t = 0; t < 200; t += 0.05) window.step(0.05, 0.1, false);
