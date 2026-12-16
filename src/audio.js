@@ -10,9 +10,9 @@ import { Cat, Crowd } from './crowd.js';
 const CDN = 'https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM';
 const FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 const SOUNDS = {
-  horn: { name: 'muted_trumpet', from: 52, to: 91, every: 3, gain: 4.2, pan: -0.15, wet: 0.5, wave: 'sawtooth', release: 0.09 },
-  piano: { name: 'acoustic_grand_piano', from: 46, to: 91, every: 3, gain: 3.6, pan: 0.25, wet: 0.6, wave: 'triangle', release: 0.18 },
-  bass: { name: 'acoustic_bass', from: 25, to: 61, every: 3, gain: 2, pan: 0, wet: 0.15, wave: 'triangle', release: 0.08 },
+  horn: { name: 'muted_trumpet', from: 52, to: 91, every: 3, gain: 3.4, pan: -0.15, wet: 0.5, wave: 'sawtooth', release: 0.09 },
+  piano: { name: 'acoustic_grand_piano', from: 46, to: 91, every: 3, gain: 3, pan: 0.25, wet: 0.6, wave: 'triangle', release: 0.18 },
+  bass: { name: 'acoustic_bass', from: 25, to: 61, every: 3, gain: 2.4, pan: 0, wet: 0.15, wave: 'triangle', release: 0.08 },
 };
 
 export class Sound {
@@ -40,7 +40,7 @@ export class Sound {
     cut.frequency.value = 220;
     cut.connect(room).connect(this.master);
     this.out = {};
-    for (const [inst, { gain, pan, wet }] of [...Object.entries(SOUNDS), ['drums', { gain: 0.5, pan: 0.1, wet: 0.42 }], ['crowd', { gain: 0.6, pan: 0, wet: 0.12 }], ['cat', { gain: 0.22, pan: 0.6, wet: 0.3 }]]) {
+    for (const [inst, { gain, pan, wet }] of [...Object.entries(SOUNDS), ['drums', { gain: 0.7, pan: 0.1, wet: 0.42 }], ['crowd', { gain: 0.6, pan: 0, wet: 0.12 }], ['cat', { gain: 0.22, pan: 0.6, wet: 0.3 }]]) {
       const g = ctx.createGain();
       g.gain.value = gain;
       const p = ctx.createStereoPanner();
