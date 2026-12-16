@@ -55,6 +55,28 @@ function habitWords(band) {
   return out.join(', ');
 }
 
+// The questions themselves, apart from what they are about: on the web, the server puts them
+// together again from the options alone (worker/decide.js).
+export const answerQuestions = (ids) => ({
+  answer: {
+    type: 'choice',
+    instructions: 'How should the band answer? Choose the one whose occasion fits best what stands out in this phrase and this exchange. Avoid the kinds of answer the band gave just now.',
+    criteria: Object.fromEntries(ids.map((id) => [id, MOVES[id].say])),
+  },
+});
+export const partQuestions = (ids, bars) => ({
+  part: {
+    type: 'choice',
+    instructions: `Who should have the next ${bars} bars, so that the set keeps changing and has a shape: building up, then resting?`,
+    criteria: Object.fromEntries(ids.map((id) => [id, PARTS[id].say])),
+  },
+  energy: {
+    type: 'score',
+    instructions: 'How much energy should those bars have, after what came before?',
+    criteria: ['Hushed', 'Easygoing', 'Lively', 'All out'],
+  },
+});
+
 /** How to answer this phrase: { state, questions } as the Decisions API takes them. */
 export function answerSlip(band, phrase, beat) {
   const chord = band.chordAt(phrase.at(-1).beat); // the one their last note was played on
@@ -67,13 +89,7 @@ export function answerSlip(band, phrase, beat) {
       `The band's last answers: ${exchangeWords(band)}.`,
       `How this visitor plays: ${habitWords(band)}.`,
     ].join('\n'),
-    questions: {
-      answer: {
-        type: 'choice',
-        instructions: 'How should the band answer? Choose the one whose occasion fits best what stands out in this phrase and this exchange. Avoid the kinds of answer the band gave just now.',
-        criteria: Object.fromEntries(ids.map((id) => [id, MOVES[id].say])),
-      },
-    },
+    questions: answerQuestions(ids),
   };
 }
 
@@ -88,17 +104,6 @@ export function partSlip(band, beat) {
       `The solos so far, oldest first: ${band.parts.slice(-5).map(name).join(', then ') || 'none yet'}.`,
       `The visitor last played ${Number.isFinite(band.lastOn) ? `${Math.max(1, Math.round((beat - band.lastOn) / 4))} bars ago` : 'nothing yet'}. How they play: ${habitWords(band)}.`,
     ].join('\n'),
-    questions: {
-      part: {
-        type: 'choice',
-        instructions: `Who should have the next ${band.tune.part / 4} bars, so that the set keeps changing and has a shape: building up, then resting?`,
-        criteria: Object.fromEntries(ids.map((id) => [id, PARTS[id].say])),
-      },
-      energy: {
-        type: 'score',
-        instructions: 'How much energy should those bars have, after what came before?',
-        criteria: ['Hushed', 'Easygoing', 'Lively', 'All out'],
-      },
-    },
+    questions: partQuestions(ids, band.tune.part / 4),
   };
 }

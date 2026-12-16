@@ -30,8 +30,11 @@ const band = new Band({ tune });
 const sound = new Sound();
 const stage = new Stage($('stage'));
 const talk = stage.talk = new Talk(); // what the visitor and the band have said to each other
-const decider = new Decider(); // a model that may choose for the band; ?rules keeps it out
-if (!query.has('rules')) decider.connect();
+// A model that may choose for the band; ?rules keeps it out. On your own computer serve.py
+// asks it, and on the web the address in index.html does. With none, the rules choose.
+const home = ['localhost', '127.0.0.1'].includes(location.hostname);
+const decider = new Decider({ url: home ? '/api/decide' : document.querySelector('meta[name="decider"]').content });
+if (!query.has('rules') && decider.url) decider.connect();
 
 // ---- the paper: the system's choice, until the visitor makes their own
 

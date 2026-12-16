@@ -1,10 +1,12 @@
 {
   "name": "just-jazz",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",
   "scripts": {
     "start": "python3 serve.py",
     "test": "node --test",
+    "deploy:worker": "wrangler deploy -c worker/wrangler.toml",
     "compare": "node --env-file-if-exists=.env.local tools/compare.js"
   }
 }

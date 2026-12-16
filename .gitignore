@@ -5,3 +5,7 @@ docs/angel-ref/
 # Keys
 .env*
 !.env.example
+.dev.vars*
+# Left behind by wrangler
+.wrangler/
+node_modules/

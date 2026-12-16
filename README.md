@@ -1,6 +1,8 @@
-# Just Jazz (prototype)
+# JustJazz
 
-A band plays, and you step in whenever you like: it listens, makes room and answers. This prototype tests one thing: when you stop and the band picks it up, do you want to play another line?
+**Play along with a live jazz band in your browser.** A trumpet, a double bass, a piano and drums are playing, and one of the instruments is yours. Step in whenever you like, with your keyboard or by touch: the band listens, makes room and answers. It is free, there is nothing to install, and you don’t need to know any music.
+
+![A trumpet on a stool, a double bass, a piano and a drum kit, drawn in crayon](assets/share.png)
 
 The idea it started from is in [docs/initial-idea.md](docs/initial-idea.md).
 
@@ -53,6 +55,8 @@ The bass and the drums are hard to play alone, so there a key held down goes on 
 | `src/stage.js` | The four instruments, how they move, and which one a click lands on |
 | `src/crayon.js` | The crayon they are drawn with, after the pictures in `docs/style-ref` |
 | `src/angel.js` | The angel at the start of that line, who is the decision model: at rest, or thinking |
+| `tools/icon.html` | Draws the page’s icon, with the same crayon as the band |
+| `worker/` | The same as `serve.py` does for the model, for the page on the web, with limits |
 | `src/how.js`, `src/guide.js` | The book that explains it all, and its pictures, drawn by the same code as the page |
 | `src/captions.js` | The words under the name of the tune: what the band makes of your notes, and what musicians call it |
 | `src/talk.js` | The line under the band: what the visitor played, and what the band made of it |
@@ -74,8 +78,39 @@ Optional: without it, rules choose. With it, a small model chooses how to answer
 
 It is asked a quarter of a beat after the visitor's last note, while the band is still waiting to see whether they go on. Who plays next is asked only within a minute of the visitor's last note, and nothing is asked while the sound is off: left on in the background, it costs nothing. If no answer is there when the phrase counts as over, the rules choose, so a slow network changes nothing. In the browser's console, `justJazz.decider.log` lists what was asked, what came back and how long it took; `justJazz.band.answers` says who chose each answer.
 
-This works on your own computer only. Putting it on the web needs a server with a limit on how much each visitor can use.
+A thousand questions cost about half a cent.
+
+## On the web
+
+The page is plain files, so GitHub Pages can serve it as it is. The key cannot be in it: a small Cloudflare Worker, in `worker`, keeps the key and asks for the page.
+
+1. `wrangler login`
+2. `npm run deploy:worker`. It prints an address that ends in `workers.dev`.
+3. `wrangler secret put OPENROUTER_API_KEY -c worker/wrangler.toml`, and paste the key when it asks. Make one at OpenRouter for this alone, with a credit limit.
+4. If the page will not be at `gochris.work/JustJazz`, change that address at the top of `index.html`, where search engines and shared links find it.
+5. Put the address the worker got into `<meta name="decider" content="">` in `index.html`.
+6. Push, and turn on Pages in the repository's settings, for the branch `main` and the folder `/`.
+
+Anybody can find that address, so the worker only passes on questions this band could ask. It answers only the pages listed as `ORIGINS` in `worker/wrangler.toml`, allows each visitor 40 questions a minute, and stops for the day once `DOLLARS_A_DAY` is spent. Whenever it says no, the band goes on by its rules. It keeps no record of visitors: an address is only counted, by Cloudflare, for that minute.
 
 ## Not built yet
 
 Humming.
+
+## Join the band
+
+Have an idea, a tune, or a better way to answer a phrase? Please bring it here instead of starting a band of your own: there is one JustJazz, and it gets better when people sit in.
+
+- For something small, open a pull request. For something large, open an issue first, so that nobody works for nothing.
+- `npm test` has to pass, and what is new needs a test where one is possible.
+- Keep it simple and fun for somebody who has never heard of jazz.
+
+By sending a change you say that it is yours to give, that it may be shared under the licence below, and that Chris may also use it in other ways, commercial ones included.
+
+## Licence
+
+Free to use, change and share, but not for making money: [PolyForm Noncommercial 1.0.0](LICENSE.md). So the source is open to read, though this is not “open source” in the strict sense. For anything commercial, [ask](https://gochris.work/).
+
+Required Notice: Copyright 2026 Chris (https://gochris.work)
+
+The licence is for what was made here. The crowd recordings and the instrument samples are other people’s, under their own terms: see *Where things are*.

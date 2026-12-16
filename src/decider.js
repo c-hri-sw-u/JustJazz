@@ -1,4 +1,4 @@
-// Asks a decision model, through serve.py, and never lets the band wait for it. When
+// Asks a decision model, through serve.py or on the web through worker/, and never lets the band wait for it. When
 // there is no server, no key or no answer, the rules in band.js simply go on choosing.
 
 const TIMEOUT = 1500; // ms
@@ -6,7 +6,9 @@ const FAILS = 3; // after this many in a row, leave it alone for a while
 const REST = 30000;
 
 export class Decider {
-  constructor({ fetch = globalThis.fetch.bind(globalThis), now = () => performance.now() } = {}) {
+  /** `url` is where to ask: here, or at another address. */
+  constructor({ url = '/api/decide', fetch = globalThis.fetch.bind(globalThis), now = () => performance.now() } = {}) {
+    this.url = url;
     this.fetch = fetch;
     this.now = now;
     this.on = false;
@@ -19,7 +21,7 @@ export class Decider {
   /** Is there a model to ask? */
   async connect() {
     try {
-      const r = await this.fetch('/api/decide');
+      const r = await this.fetch(this.url);
       const { ready, model } = await r.json();
       this.on = r.ok && ready === true;
       this.model = model;
@@ -37,9 +39,10 @@ export class Decider {
     this.log = [...this.log, entry].slice(-50);
     const from = this.now();
     try {
-      const r = await this.fetch('/api/decide', {
+      const r = await this.fetch(this.url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        // To another address plain text goes at once; a browser asks leave first for JSON.
+        headers: { 'Content-Type': this.url.startsWith('/') ? 'application/json' : 'text/plain' },
         body: JSON.stringify({ state, questions }),
         signal: AbortSignal.timeout(TIMEOUT),
       });

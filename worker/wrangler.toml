@@ -1,0 +1,26 @@
+name = "just-jazz"
+main = "index.js"
+compatibility_date = "2026-02-05"
+
+[vars]
+MODEL = "perplexity/pplx-decider-flash-v1.2"
+# The pages that may ask, with a space between them.
+ORIGINS = "https://gochris.work http://gochris.work https://c-hri-sw-u.github.io"
+# About 37,000 answers. After that the band goes by its rules until midnight, UTC.
+DOLLARS_A_DAY = "0.20"
+DOLLARS_A_QUESTION = "0.00001"
+
+# OPENROUTER_API_KEY is a secret: `wrangler secret put OPENROUTER_API_KEY`.
+
+[[ratelimits]]
+name = "VISITOR"
+namespace_id = "1001"
+simple = { limit = 40, period = 60 }
+
+[[durable_objects.bindings]]
+name = "PURSE"
+class_name = "Purse"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Purse"]

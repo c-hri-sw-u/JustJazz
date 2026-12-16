@@ -1,0 +1,51 @@
+<!doctype html>
+<!-- Draws the page's icon with the band's own crayon. Serve the folder, open this, and save
+     the pictures: the tab's as assets/icon.png, the phone's as assets/icon-phone.png. -->
+<meta charset="utf-8">
+<title>The icon</title>
+<style>body { display: flex; gap: 24px; align-items: center; padding: 24px; background: #cfd4cc; }</style>
+<script type="module">
+// The crayon is never the same twice; here it has to be.
+let s = 7;
+Math.random = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const { Crayon, curve, line } = await import('../src/crayon.js');
+const INK = '#1f5147', HORN = '#f7d56b', PAPER = '#f7f6ee';
+
+/** In a square of 512. `thick` is the line: a small picture needs a thicker one. */
+function icon(id, size, { thick, valves, full, scale }) {
+  const big = new OffscreenCanvas(1024, 1024), g = big.getContext('2d');
+  g.scale(2, 2);
+  const crayon = new Crayon(g, INK);
+  g.fillStyle = PAPER;
+  if (full) g.fillRect(0, 0, 512, 512);
+  else {
+    g.beginPath();
+    for (const p of curve([[110, 14], [256, 8], [402, 14], [490, 50], [498, 110], [504, 256], [498, 402], [462, 490], [402, 498], [256, 504], [110, 498], [22, 462], [14, 402], [8, 256], [14, 110], [50, 22]], true)) g.lineTo(...p);
+    g.fill();
+  }
+  g.translate(256, 262); g.rotate(-0.34); g.scale(scale, scale); g.translate(-256, -272);
+  const beside = [9, 7];
+  // The loop: yellow between two lines.
+  const around = (d) => curve([[140 - d, 268], [116 - d, 318], [140 - d, 372 + d * 0.8], [210, 392 + d], [290, 388 + d], [336 + d * 0.8, 350 + d * 0.5], [338 + d, 268]]);
+  const outer = around(18), inner = around(-22);
+  crayon.fill([...outer, ...inner.toReversed()], HORN, beside);
+  crayon.draw(outer, thick); crayon.draw(inner, thick);
+  // The pipe, opening into the bell.
+  const top = curve([[62, 226], [200, 224], [320, 218], [390, 186], [452, 112]]);
+  const under = curve([[452, 396], [390, 318], [320, 284], [200, 276], [62, 272]]);
+  crayon.shape([...top, ...under], HORN, thick, beside);
+  crayon.shape(line([[24, 204], [62, 226], [62, 272], [24, 296]], true), HORN, thick, beside);
+  for (const x of valves) {
+    crayon.shape(line([[x - 17, 172], [x + 17, 172], [x + 17, 340], [x - 17, 340]], true), HORN, thick * 0.9, beside);
+    crayon.draw(line([[x - 24, 148], [x + 24, 148]]), thick * 1.1);
+  }
+  const canvas = Object.assign(document.createElement('canvas'), { id, width: size, height: size });
+  const small = canvas.getContext('2d');
+  small.imageSmoothingQuality = 'high';
+  small.drawImage(big, 0, 0, size, size);
+  document.body.append(canvas);
+}
+icon('tab', 96, { thick: 27, valves: [190, 262], scale: 0.9 });
+icon('phone', 180, { thick: 17, valves: [172, 226, 280], full: true, scale: 0.84 });
+for (const c of document.querySelectorAll('canvas')) c.dataset.png = c.toDataURL();
+</script>
