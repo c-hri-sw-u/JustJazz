@@ -39,6 +39,7 @@ const IDLE_BEATS = 12; // quiet for this long and the band takes over
 const HELD_ODD = 0.6; // an odd note held this long gets a new chord
 const BACKING_FOR = { horn: 0, piano: 8, bass: 2.5, drums: 2.5 }; // quiet that ends backing
 
+const GRACE = { notes: 5, few: 3, beats: 1.5 }; // over the theme: so many notes, or a few over so long, and they want the floor
 const THINK = 0.25; // beats of quiet after which it is worth asking a model
 const FRESH = 128; // beats, about a minute: after that the visitor is only listening, and the rules will do
 const TIMES = 3; // how often a line they clapped for is used again, before it gets old; once more may come late
@@ -167,7 +168,7 @@ export class Band {
     this.riff = 0; // which of RIFFS and KICKS a funk tune is on
     this.override = null; // a chord standing in for the written one: { chord, until }
     this.mine = 'horn'; // the instrument the visitor sits at
-    this.role = null; // what they are doing with it: 'lead' or 'back'
+    this.role = null; // what they are doing with it: 'lead' or 'back', or 'grace': a note or two over the theme, which goes on
     this.down = new Map(); // the visitor's notes sounding now
     this.count = 0; // of the visitor's notes
     this.lines = 0; // of those the band made from them
@@ -191,6 +192,7 @@ export class Band {
     this.asked = null; // the last thing a model was asked about
     this.advice = null; // what it said: { key, weights, energy }
     this.lastOff = -Infinity;
+    this.graceOff = -Infinity; // the same for a note over the theme
     this.reply = null; // { start, end, move, inst }
     this.lastMove = null;
     this.replies = 0;
@@ -303,12 +305,12 @@ export class Band {
    * Something they played later than that. If the band is still at the theme, it goes on
    * with it, and it is in there again at the end. What ends a part stays as it was.
    */
-  weave(phrase) {
+  weave(phrase, now = this.lastOff + 4.01) {
     if (!this.theme || phrase.length < 3) return;
     this.yours = unitOf(phrase, this.tune, this.rng);
     if (this.theme.carol) return; // everybody knows how it goes: theirs waits until it comes back
     const size = 2 * this.bar, { units } = this.theme;
-    const from = Math.ceil((Math.max(this.reply?.end ?? 0, this.lastOff + 4.01) - this.introEnd) / size);
+    const from = Math.ceil((Math.max(this.reply?.end ?? 0, now) - this.introEnd) / size);
     const free = units.map((u, i) => i).filter((i) => i >= from && i < this.themeBeats / size && !units[i].some((n) => n.land !== undefined));
     const here = free.filter((i) => i === free[0] || i === free[0] + 2);
     this.theme = { ...this.theme, units: units.map((u, i) => (here.includes(i) ? this.yours : u)) };
@@ -435,11 +437,14 @@ export class Band {
     if (one) this.userOff(beat);
     const backed = this.backing(beat);
     const led = this.playing;
-    const role = this.judge(beat, backed, led);
+    const said = this.role === 'grace' ? this.phrase : []; // over the theme, until now
+    let role = this.judge(beat, backed, led);
+    if (role === 'lead' && !led && this.gracing(beat, said)) role = 'grace';
     this.onsets = [...this.onsets.slice(-15), beat];
     this.role = role;
     if (role === 'back' && !backed) this.startBacking();
-    if (role === 'lead' && !led) this.startLeading(beat);
+    if (role === 'lead' && !led) { this.startLeading(beat); this.phrase = said; }
+    if (role === 'grace') this.makeRoom();
     const before = this.phrase.at(-1);
     const ch = this.chordAt(beat);
     // A wrong note is worst in the bass, and on a strong beat: there it lands on the chord.
@@ -464,10 +469,37 @@ export class Band {
       this.down.delete(key);
       this.queue = this.queue.filter((e) => e.by !== key);
       if (this.walking === key) { this.cut('hand'); this.walking = null; }
-      if (this.role !== 'lead') continue;
+      if (this.role !== 'lead' && this.role !== 'grace') continue;
       this.phrase.push({ beat: n.beat, dur: Math.max(0.1, beat - n.beat), step: n.step, odd: n.odd, midi: n.midi, n: n.n });
-      this.lastOff = beat;
+      if (this.role === 'lead') this.lastOff = beat; else this.graceOff = beat;
     }
+  }
+
+  /** Is this note only an ornament to the theme the band is playing? `said` is what came just before it. */
+  gracing(beat, said) {
+    if (!this.inTheme(beat) || !this.soloNow || this.replying(beat) || (this.mine !== 'horn' && this.mine !== 'piano')) return false;
+    const notes = this.role === 'grace' ? [...said, ...this.down.values()] : [], many = notes.length + 1;
+    const long = beat - Math.min(beat, ...notes.map((n) => n.beat));
+    return many < GRACE.notes && (many < GRACE.few || long < GRACE.beats);
+  }
+  /** The theme goes on, but not on the visitor's own instrument. */
+  makeRoom() {
+    const who = this.themeFor, mine = (e) => e.tag === 'solo' && e.how === 'theme' && e.inst === this.mine;
+    if (this.soloNow !== this.mine) { this.queue = this.queue.filter((e) => !mine(e)); return; }
+    const taken = this.queue.some((e) => e.tag === 'solo' && e.inst === who[0]);
+    this.queue = taken ? this.queue.filter((e) => !mine(e)) : this.queue.map((e) => (mine(e) ? { ...e, inst: who[0] } : e));
+    this.soloNow = who[0];
+  }
+  /** They have said it. There is no answer to it; a whole figure goes into the theme. */
+  graced(now) {
+    const phrase = this.melody();
+    this.phrase = [];
+    this.role = null;
+    if (phrase.length < 3) return;
+    this.remembered = phrase;
+    this.recalled = 0;
+    this.heard = [...this.heard, phrase].slice(-MEMORY);
+    this.weave(phrase, now);
   }
 
   /** Is the visitor leading or backing, now that one more note has come? */
@@ -625,6 +657,7 @@ export class Band {
       if (now < this.outroAt - 2) this.answer(now);
       else this.phrase = []; // no new conversation while they are ending
     }
+    if (this.role === 'grace' && !this.down.size && now - this.graceOff > PHRASE_GAP) this.graced(now);
     while (this.nextBeat < until) this.beat(this.nextBeat++);
   }
 

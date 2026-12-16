@@ -105,13 +105,51 @@ test('begun in the introduction by the visitor, the tune is made of theirs, and 
   }
 });
 
+/** Notes at `beats` from a place in the theme, each held for `dur`. */
+const over = (from, beats, dur = 0.3) => (t, band) => beats.forEach((x, i) => {
+  const at = band.introEnd + from + x;
+  if (t >= at && t - 0.1 < at) band.userOn(t, 8 + (i % 3));
+  if (t >= at + dur && t - 0.1 < at + dur) band.userOff(t);
+});
+
+test('a note or two over the theme, or a quick turn, is an ornament: it goes on, and nobody answers', () => {
+  for (const id of ids) for (const inst of ['horn', 'piano']) for (let seed = 1; seed < 8; seed++) {
+    const plain = music(id, seed, { inst }), { bar } = plain.band;
+    for (const [beats, dur] of [[[0], 0.3], [[0], 2.5], [[0, 1], 0.5], [[0, 0.3, 0.6], 0.2]]) for (const from of [bar, 4 * bar - 1]) {
+      const { band, p, theme, news } = music(id, seed, { inst, act: over(from, beats, dur), until: (b) => b.introEnd + b.themeBeats });
+      const at = band.introEnd + from, what = `${id} ${inst} ${seed} ${beats} ${from}`;
+      assert.equal(p.filter((e) => e.tag === 'reply').length, 0, what);
+      assert.ok(!news.includes('comping'), what);
+      const end = beats.length < 3 ? at + 4 : band.introEnd + Math.ceil((from + 0.01) / (2 * bar)) * 2 * bar - 0.01; // a whole turn may be taken up in the next two bars
+      const near = (line) => [...new Set(line.filter((e) => e.beat < end).map((e) => e.beat.toFixed(2)))].sort().join();
+      assert.equal(near(theme), near(plain.theme), `${what}: every note of it is there`);
+      assert.ok(theme.every((e) => e.inst !== inst || e.beat < at + 0.5 || e.beat > at + 30), `${what}: their own instrument is theirs`);
+    }
+  }
+});
+
+test('a short ornament leaves the tune as it was, and one after another does too', () => {
+  const { band, p } = music('rhythm', 3, { act: over(5, [0, 6, 12, 18]), until: (b) => b.introEnd + b.themeBeats });
+  assert.equal(p.filter((e) => e.tag === 'reply').length, 0);
+  assert.equal(band.yours, null);
+  assert.equal(band.phrase.length, 0);
+});
+
+test('whoever goes on over the theme gets the floor, and all they played is answered', () => {
+  for (const [beats, n] of [[[0, 1, 2], 3], [[0, 0.3, 0.6, 0.9, 1.2, 1.5], 6]]) {
+    const { band, p } = music('rhythm', 3, { act: over(17, beats, 0.2), until: (b) => b.introEnd + 40 });
+    assert.ok(p.some((e) => e.tag === 'reply'));
+    assert.equal(band.heard[0].length, n, 'from the first note');
+  }
+});
+
 test('coming in on the theme stops it; the visitor is answered, and it goes on after', () => {
   const { band, theme, p } = music('rhythm', 3, { act: (t, band) => {
     const at = band.introEnd + 17;
     for (const i of [0, 1, 2]) { if (t >= at + i && t - 0.1 < at + i) band.userOn(t, 8 + i); if (t >= at + i + 0.5 && t - 0.1 < at + i + 0.5) band.userOff(t); }
   } });
   const at = band.introEnd + 17;
-  assert.equal(theme.filter((e) => e.beat > at + 0.3 && e.beat < at + 3).length, 0);
+  assert.equal(theme.filter((e) => e.beat > at + 2.3 && e.beat < at + 4).length, 0);
   assert.ok(p.some((e) => e.tag === 'reply' && e.beat > at));
   assert.ok(theme.some((e) => e.beat > at + 4 && e.beat < band.introEnd + 64));
   assert.equal(band.theme.seeded, false, 'too late to begin it');
