@@ -5,7 +5,7 @@ import { Sound } from './audio.js';
 import { Decider } from './decider.js';
 import { Stage, PLACES, COLOUR } from './stage.js';
 import { Talk } from './talk.js';
-import { Captions, answered, floor, REMEMBERED, FITTED, TAKEN, PRAISED, CAROL } from './captions.js';
+import { Captions, answered, floor, REMEMBERED, FITTED, TAKEN, PRAISED, CAROL, evening } from './captions.js';
 import * as how from './how.js';
 import * as cards from './cards.js';
 
@@ -85,14 +85,13 @@ let wordShown;
 $('christmas').onclick = () => {
   const on = !band.carols;
   setChristmas(on);
-  keep('christmas', on ? 'on' : '');
   $('wish').textContent = on ? 'Christmas' : 'No Christmas';
   $('wish').classList.add('on');
   clearTimeout(wordShown);
   wordShown = setTimeout(() => $('wish').classList.remove('on'), 1400);
   $('christmas').blur(); // so that Space goes back to muting
 };
-setChristmas(kept('christmas') === 'on');
+setChristmas(false); // every visit begins without it
 
 // ---- the window that explains it. The band plays on behind it, but the keys are for reading.
 
@@ -116,6 +115,7 @@ const BEGIN = JOIN.replace('join in', 'begin the tune'); // while it is still to
 
 let TOP = band.play(tune, 0); // the beat the introduction starts on
 let started = false;
+let begun = 0, tunes = 1; // when the band started, and how many tunes it has begun
 let origin = 0;
 const clock = () => (started ? sound.ctx.currentTime : performance.now() / 1000);
 const beatNow = () => (started ? (clock() - origin) / SPB : TOP);
@@ -128,7 +128,7 @@ function start() {
   if (!ready) { $('start').textContent = 'Tuning up…'; $('begin').classList.add('tuning'); return; }
   started = true;
   origin = sound.ctx.currentTime + 0.25 - TOP * SPB;
-  before = clock();
+  before = begun = clock();
   quietUntil = performance.now() + 4 * SPB * 1000;
   talk.clear(TOP);
   showTune();
@@ -158,6 +158,7 @@ function nextTune() {
   nextAt = Infinity;
   releaseAll();
   tune = setlist.next();
+  tunes++;
   const now = beatNow();
   SPB = 60 / tune.bpm;
   TOP = band.play(tune, now);
@@ -222,6 +223,8 @@ function showWhere(beat) {
     tune: w.time === w.times ? `${tune.style} · last time round` : `${tune.style} · ${w.time} of ${w.times} times round`,
   }[w.in];
   if ($('phase').textContent !== text) $('phase').textContent = text;
+  const so = evening({ minutes: Math.floor((clock() - begun) / 60), tunes, listeners: stage.window.stopped });
+  if ($('evening').textContent !== so) $('evening').textContent = so;
 }
 
 // ---- clapping: Applaud at the bottom, or Enter, and the whole room does. It tells the band

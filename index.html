@@ -54,9 +54,9 @@
   }
 </script>
 <style>
-  :root { --paper: #eceee5; --card: #f7f6ee; --ink: #1f5147; --home: #fffef9; --horn: #f7d56b; --fir: #9cc3a0; --red: #d8683f; --wobble: 14px 9px 12px 8px / 9px 13px 8px 12px; }
+  :root { --paper: #eceee5; --card: #f7f6ee; --ink: #1f5147; --home: #fffef9; --horn: #f7d56b; --fir: #8fc095; --red: #d8683f; --wobble: 14px 9px 12px 8px / 9px 13px 8px 12px; }
   :root { color-scheme: light; --on: var(--ink); }
-  :root[data-theme="dark"] { color-scheme: dark; --paper: #0d1514; --card: #1e2d2a; --ink: #ece6d3; --home: #46544f; --horn: #ab7c1c; --fir: #35684f; --red: #ee8a5f; --on: #14211f; }
+  :root[data-theme="dark"] { color-scheme: dark; --paper: #0d1514; --card: #1e2d2a; --ink: #ece6d3; --home: #46544f; --horn: #ab7c1c; --fir: #2f6b4c; --red: #ee8a5f; --on: #14211f; }
   * { box-sizing: border-box; }
   body { margin: 0; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; background: var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .2 0 0 0 0 .3 0 0 0 0 .25 0 0 0 .2 -.07'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)'/%3E%3C/svg%3E"); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
   #stage { flex: 1; min-height: 0; width: 100%; display: block; }
@@ -119,13 +119,22 @@
   #theme g { display: none; }
   :root[data-mode="light"] #theme .sun, :root[data-mode="dark"] #theme .moon, :root[data-mode="auto"] #theme .both { display: block; }
   #theme .bare { fill: none; }
-  /* Christmas: a bare tree, or one with its star and lights on. */
+  /* Christmas: a bare, faint tree, or one that has grown, with its star and lights on and a line under it, as under a tab. */
   #christmas { position: relative; }
-  #christmas svg { display: block; width: 36px; height: 36px; fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  #christmas::before { content: ""; position: absolute; left: 1px; right: 1px; bottom: -7px; height: 5px; border-radius: 60% 40% 55% 45% / 70% 60% 40% 50%; background: var(--horn-note); rotate: -2deg; scale: 0 1; transform-origin: left; transition: scale .25s ease-out; }
+  .christmas #christmas::before { scale: 1; }
+  #christmas svg { opacity: .6; transform-origin: 50% 90%; transition: scale .3s cubic-bezier(.3, 1.8, .6, 1), opacity .15s; }
+  #christmas:hover svg { opacity: 1; }
+  .christmas #christmas svg { opacity: 1; scale: 1.22; }
+  .christmas #christmas circle { animation: twinkle 1.6s ease-in-out infinite; }
+  .christmas #christmas circle:nth-of-type(even) { animation-delay: -.8s; }
+  @keyframes twinkle { 50% { opacity: .25; } }
+  @media (prefers-reduced-motion: reduce) { .christmas #christmas circle { animation: none; } }
+  #christmas svg { position: relative; display: block; width: 36px; height: 36px; fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   #christmas .lit { opacity: 0; stroke: none; transition: opacity .15s; }
   .christmas #christmas .lit { opacity: 1; }
   .christmas #christmas .tree { fill: var(--fir); }
-  #wish { translate: -50% 0; left: 50%; white-space: nowrap; }
+  #wish { translate: -50% 6px; left: 50%; white-space: nowrap; }
   #mode { right: 0; width: 36px; }
   #mode, #wish { position: absolute; top: 100%; text-align: center; font-size: 13px; font-weight: 600; opacity: 0; transition: opacity .4s; pointer-events: none; }
   :is(#mode, #wish).on { opacity: 1; transition-duration: .1s; }
@@ -152,6 +161,10 @@
   #who { position: fixed; border-radius: 40%; } /* over the angel, wherever she is drawn */
   #who svg { position: absolute; right: 0; top: 0; }
   #now p { margin: 0; font-size: 13px; }
+  /* The evening so far, as somebody might write it on the wall: whatever hand the computer has. */
+  #evening { position: fixed; top: 24px; left: 50%; translate: -50% 0; margin: 0; white-space: pre; pointer-events: none; opacity: 0; transition: opacity .6s; font: 600 21px/1.4 "Bradley Hand", "Segoe Print", "Ink Free", "Noteworthy", "Chalkboard SE", cursive; rotate: -.6deg; }
+  :root[data-playing] #evening { opacity: .8; }
+  @media (max-width: 1100px) { #evening { display: none; } }
   /* And what is going on: the count before it starts, then what the band does with your notes. */
   #now #say { max-width: 250px; margin-top: 10px; font-size: 15px; font-weight: 500; line-height: 1.4; text-wrap: pretty; animation: told .35s ease-out; }
   @media (min-width: 700px) and (max-width: 1150px) { #now #say { max-width: 192px; } }
@@ -303,6 +316,7 @@
 </style>
 <canvas id="stage" aria-label="A trumpet, a bass, a piano and drums, playing"></canvas>
 <h1 class="unseen">JustJazz: play along with a live jazz band</h1>
+<p id="evening"></p>
 <div id="now"><button id="what" class="ask" aria-haspopup="dialog"><b id="title"></b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500q9.300.3 9.500 9.300-.2 9.500-9.500 9.700-9.300-.3-9.500-9.600.4-9 9.500-9.400z"/><path class="mark" d="M9 9.300q.3-2.900 3.200-2.900 2.900.2 2.900 2.800 0 1.600-1.700 2.600-1.400.8-1.300 2.300M12.100 17.300v.1"/></svg><span class="unseen">What is this?</span></button><div id="form" aria-hidden="true"></div><p id="phase"></p><div id="count" aria-hidden="true"></div><p id="say" role="status"></p></div>
 <button id="who" class="ask" aria-label="Who is the angel?" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500q9.300.3 9.500 9.300-.2 9.500-9.500 9.700-9.300-.3-9.500-9.600.4-9 9.500-9.400z"/><path class="mark" d="M9 9.300q.3-2.900 3.200-2.900 2.900.2 2.900 2.800 0 1.600-1.700 2.600-1.400.8-1.300 2.300M12.100 17.300v.1"/></svg></button>
 <button id="help" aria-label="How it works" aria-haspopup="dialog"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M18 10.5q-6-4.5-14.5-3v19.5q8.5-1.5 14.5 3 6-4.5 14.5-3.2V7.3Q24 6 18 10.5z"/><path class="mark" d="M18 10.5v19.2M7.5 12.8q3.5-.3 6.5 1.2M7.5 17.8q3.5-.3 6.5 1.2M22 14q3-1.5 6.5-1.3M22 19q3-1.5 6.5-1.3"/></svg><span aria-hidden="true">How it works</span></button>
@@ -358,7 +372,7 @@
     <canvas class="line" data-line role="img" aria-label="You play five solid notes. The angel thinks, and the piano answers with five hollow ones."></canvas>
     <dl class="pieces">
       <div><canvas data-piece="solid"></canvas><dt>Solid: you</dt><dd>You played these.</dd></div>
-      <div><canvas data-piece="hollow"></canvas><dt>Hollow: made from yours</dt><dd>The band took your notes and did something with them. The dotted thread leads back to where it came from, and the words say what they did.</dd></div>
+      <div><canvas data-piece="hollow"></canvas><dt>Hollow: made from yours</dt><dd>The band took your notes and did something with them. The dotted thread leads back to where it came from, and the words say what they did. Two or three colours round one note are that many players together.</dd></div>
       <div><canvas data-piece="thin"></canvas><dt>Thin: the band’s own</dt><dd>They are playing something of their own: the melody, or a solo. Two lines side by side are two players together.</dd></div>
       <div><canvas data-piece="crooked"></canvas><dt>Crooked, then blue</dt><dd>You played a note that was off. Where the blue begins, the piano changed the chord so that it fits.</dd></div>
       <div><canvas data-piece="marks"></canvas><dt>Marks at the bottom</dt><dd>The beats. At the bass and the drums, each note of yours leaves a coloured mark there.</dd></div>

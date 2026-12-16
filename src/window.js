@@ -109,6 +109,7 @@ export class Window {
     this.christmas = false;
     this.blue = false; // is a blues on?
     this.thrill = 0.25; // how exciting the music is, from 0 to 1: band.js says
+    this.stopped = 0; // how many have stopped to listen so far, the cat too
     this.next = 3; // seconds until somebody comes
     this.cat = null;
     this.prowl = between(14, 30); // seconds until the cat does
@@ -130,7 +131,10 @@ export class Window {
     }
     for (const p of this.walkers) {
       const here = (p.u - p.stop) * p.to >= 0;
-      if (here) p.stopped ??= p.hurry < stops(this.thrill); // they make up their mind as they pass
+      if (here && p.stopped === undefined) { // they make up their mind as they pass
+        p.stopped = p.hurry < stops(this.thrill);
+        if (p.stopped) this.stopped++;
+      }
       const listening = here && p.stopped && p.stay > 0;
       if (listening) p.stay -= beats * (1.3 - this.thrill); // and find it hard to go while it is good
       else p.u += p.to * p.speed * dt;
@@ -139,6 +143,7 @@ export class Window {
     this.walkers = this.walkers.filter((p) => p.u > -0.4 && p.u < 1.35);
     if (this.cat) {
       const cat = this.cat;
+      if (cat.age < LEAP && cat.age + dt >= LEAP) this.stopped++; // it is on the sill
       cat.age += dt;
       if (this.rain) cat.stay = Math.min(cat.stay, Math.max(1, cat.age)); // it does not care to get wet
       if (cat.age > cat.stay + LEAP * 2) { this.cat = null; this.prowl = between(30, 60); }

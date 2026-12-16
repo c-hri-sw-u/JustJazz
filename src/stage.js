@@ -569,7 +569,7 @@ export class Stage {
       b.y += b.vy * dt;
       b.vx *= 1 - dt;
       g.save();
-      g.globalAlpha = Math.min(1, b.life * 2);
+      g.globalAlpha = Math.min(1, b.life * 2) * (b.inst ? 1 : 0.5); // applause is only in the air: the band stays in front
       g.translate(b.x, b.y);
       g.rotate(b.turn * (2 - b.life));
       const r = b.size / 2;

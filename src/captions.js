@@ -39,6 +39,12 @@ export const TAGS = {
   unison: 'Yours, all together', pad: 'Chords under yours', space: 'An answer on the drums', hush: 'Room for you', theme: 'The tune, from yours', liked: 'You liked this',
 };
 
+/** The evening so far, at the top of the page. The cat is a listener too. Nobody is counted where there is no window to see them from. */
+export function evening({ minutes, tunes, listeners }) {
+  const some = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  return [minutes ? some(minutes, 'minute', 'minutes') : 'Just begun', some(tunes, 'tune', 'tunes'), listeners && `${listeners} stopped to listen`].filter(Boolean).join('  ·  ');
+}
+
 /** With nothing new to tell: who has the floor. */
 export function floor({ leader, mine, playing, backing }) {
   if (playing) return 'The band is listening to you.';

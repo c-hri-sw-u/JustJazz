@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Window, across, leap, passer, place, stops, visitor } from '../src/window.js';
+import { evening } from '../src/captions.js';
 
 test('there is a window only where the page has room for it', () => {
   assert.equal(place(1100, 1000, 500), null);
@@ -68,4 +69,29 @@ test('the more exciting the music, the more people stop, and the longer', () => 
   assert.ok(great.share > 0.8 && great.share < 1, `${great.share}`);
   assert.ok(dull.each < fair.each && fair.each < great.each, `${dull.each} ${fair.each} ${great.each}`);
   assert.ok(stops(-1) >= 0 && stops(9) <= 1);
+});
+
+test('whoever stops to listen is counted once', () => {
+  const w = new Window();
+  w.next = w.prowl = 1e9; // nobody else, and no cat
+  w.thrill = 1;
+  w.walkers = [{ ...passer(), to: 1, u: 0, stop: 0.2, speed: 0.2, hurry: 0.1 }, { ...passer(), to: 1, u: 0, stop: 0.2, speed: 0.2, hurry: 0.99 }];
+  for (let i = 0; i < 2000; i++) w.step(0.05, 0.1, false);
+  assert.equal(w.stopped, 1);
+  assert.equal(w.walkers.length, 0);
+});
+
+test('the evening so far, in words', () => {
+  assert.equal(evening({ minutes: 0, tunes: 1, listeners: 0 }), 'Just begun  ·  1 tune');
+  assert.equal(evening({ minutes: 1, tunes: 2, listeners: 1 }), '1 minute  ·  2 tunes  ·  1 stopped to listen');
+  assert.equal(evening({ minutes: 12, tunes: 4, listeners: 5 }), '12 minutes  ·  4 tunes  ·  5 stopped to listen');
+});
+
+test('the cat counts as well, once for each time it comes up', () => {
+  const w = new Window();
+  w.next = 1e9;
+  w.cat = { ...visitor(), stay: 5 };
+  for (let i = 0; i < 200; i++) w.step(0.05, 0.1, false);
+  assert.equal(w.cat, null);
+  assert.equal(w.stopped, 1);
 });

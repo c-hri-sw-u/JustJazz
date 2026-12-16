@@ -163,3 +163,15 @@ test('the heart goes on the notes of whoever it was', () => {
   assert.equal(talk.hearts[0].note.n, 2);
   assert.match(PRAISED('horn', false, true), /your own/);
 });
+
+test('the same note from several players is one note with all of their colours', () => {
+  const talk = new Talk(), hear = (inst, beat, midi) => talk.hear({ beat, dur: 0.9, inst, tag: 'reply', midis: [midi - (inst === 'bass' ? 24 : 0)], line: 4, src: 1, how: 'unison' });
+  for (const inst of ['bass', 'piano', 'horn']) for (const [b, m] of [[4, 70], [5, 72]]) hear(inst, b, m);
+  const drawn = talk.notes.filter((n) => !n.within);
+  assert.equal(drawn.length, 2);
+  for (const n of drawn) assert.deepEqual(n.all, ['horn', 'piano', 'bass']);
+  const turns = new Talk(); // one after the other is another thing
+  turns.hear({ beat: 4, dur: 0.9, inst: 'piano', tag: 'reply', midis: [70], line: 4, src: 1, how: 'voices' });
+  turns.hear({ beat: 5, dur: 0.9, inst: 'horn', tag: 'reply', midis: [70], line: 4, src: 1, how: 'voices' });
+  assert.ok(turns.notes.every((n) => !n.within && !n.all));
+});

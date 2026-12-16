@@ -146,10 +146,16 @@ export class Talk {
     this.hearts = this.hearts.filter((h) => h.note.to > old);
     this.labels = this.labels.filter((l) => l.beat > old);
     this.marks = this.marks.filter((m) => m.beat > old);
-    // Two who play the same together are drawn side by side, the trumpet always on top.
+    // Two who play the same together are drawn side by side, the trumpet always on top. When
+    // it is the visitor's line they play, it is one note with the colour of each around it.
     const line = (n) => n.voice.split(' ')[0];
     const mate = !note.mine && note.inst !== 'drums' && this.notes.find((n) => !n.mine && n.inst !== note.inst && n.from === note.from && line(n) === line(note) && n.highs[0] === note.highs[0]);
-    if (mate) (note.inst === 'horn' ? mate : note).beside = true;
+    if (mate) {
+      (note.inst === 'horn' ? mate : note).beside = true;
+      const first = mate.within ?? mate;
+      note.within = first;
+      first.all = ['horn', 'piano', 'bass'].filter((i) => i === note.inst || (first.all ?? [first.inst]).includes(i));
+    }
     note.seed = this.notes.length ? this.notes.at(-1).seed + 3 : 400;
     // Joined to the one before in the same voice, unless they are a chord or far apart.
     const before = this.notes.findLast((n) => n.voice === note.voice && n.inst === note.inst);
@@ -265,7 +271,7 @@ export class Talk {
     }
 
     for (const note of told) {
-      if (note.from > beat || !note.before) continue;
+      if (note.from > beat || !note.before || note.within) continue;
       const a = x(Math.min(upTo(note.before), note.from)), b = x(note.from);
       if (!show(b)) continue;
       const p = y(note.before.highs[0]), q = y(note.highs[0]);
@@ -274,11 +280,12 @@ export class Talk {
     }
 
     for (const note of told) {
-      if (note.from > beat) continue;
+      if (note.from > beat || note.within) continue;
       const a = x(note.from), b = Math.max(a + thick * 1.25, x(upTo(note)) - 2);
       if (!show(b)) continue;
       const glow = note.lit === undefined || beat < note.lit ? 0 : Math.max(0, 1 - (beat - note.lit) * 1.2);
-      const half = (thick / 2) * (1 + glow * 0.5);
+      const all = note.all ?? [note.inst];
+      const half = (thick / 2) * (1 + glow * 0.5) * (1 + (all.length - 1) * 0.25); // stouter, with more of them
       const turn = note.straight === undefined ? Infinity : x(note.straight);
       const off = (px) => (note.odd && px < turn ? Math.sin((px - a) / 4.2 + 1) * 3.6 : 0);
       const steps = Math.max(12, Math.ceil((b - a) / 4));
@@ -296,10 +303,19 @@ export class Talk {
         };
         crayon.count = note.seed;
         const shape = bar(0);
-        crayon.fill(shape, colour[note.inst], [0, 0]);
+        if (all.length === 1) crayon.fill(shape, colour[note.inst], [0, 0]);
+        else all.forEach((inst, i) => { // one above the other
+          const high = (half * 2 + 8) / all.length;
+          g.save();
+          g.beginPath();
+          g.rect(a - 4, mid - half - 4 + i * high, b - a + 8, high);
+          g.clip();
+          crayon.fill(shape, colour[inst], [0, 0]);
+          g.restore();
+        });
         crayon.draw([...shape, shape[0], shape[1]], 2.4 + glow, ink);
         if (note.mine) continue;
-        const hole = bar(thick * 0.25);
+        const hole = bar(thick * (all.length > 1 ? 0.32 : 0.25));
         crayon.fill(hole, paper, [0, 0]);
       }
     }
