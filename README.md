@@ -85,6 +85,8 @@ Optional: without it, rules choose. With it, a small model chooses how to answer
 2. `npm start`, and reload the page. Add `?rules` to the address to play without the model.
 3. `npm run compare` shows how fast several models are from here, and what they choose.
 
+It hears nothing. It reads a few lines of plain words: what your phrase was like, where the music is, how you took the last answers, and what you clapped for. So it gets to know what you enjoy, across tunes, until the page is closed.
+
 It is asked a quarter of a beat after the visitor's last note, while the band is still waiting to see whether they go on. Who plays next is asked only within a minute of the visitor's last note, and nothing is asked while the sound is off: left on in the background, it costs nothing. If no answer is there when the phrase counts as over, the rules choose, so a slow network changes nothing. In the browser's console, `justJazz.decider.log` lists what was asked, what came back and how long it took; `justJazz.band.answers` says who chose each answer.
 
 A thousand questions cost about half a cent.

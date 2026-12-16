@@ -6,6 +6,7 @@ import { SONGS, arrange } from '../src/tune.js';
 import { themeBars } from '../src/theme.js';
 import { Band } from '../src/band.js';
 import { Talk } from '../src/talk.js';
+import { answerSlip, partSlip } from '../src/slip.js';
 import { PRAISED } from '../src/captions.js';
 
 const seeded = (s) => { const next = () => { s = (s * 16807 + 11) % 2147483647; return s / 2147483647; }; next(); next(); return next; };
@@ -174,4 +175,40 @@ test('the same note from several players is one note with all of their colours',
   turns.hear({ beat: 4, dur: 0.9, inst: 'piano', tag: 'reply', midis: [70], line: 4, src: 1, how: 'voices' });
   turns.hear({ beat: 5, dur: 0.9, inst: 'horn', tag: 'reply', midis: [70], line: 4, src: 1, how: 'voices' });
   assert.ok(turns.notes.every((n) => !n.within && !n.all));
+});
+
+test('a model is told what they clapped for, and it still fits through the worker', () => {
+  const slips = (band, t) => [answerSlip(band, [{ beat: t - 2, dur: 1, step: 7, midi: 70 }, { beat: t - 1, dur: 0.5, step: 8, midi: 72 }], t), partSlip(band, t)].map((s) => s.state);
+  for (const id of ids) {
+    let first;
+    const { band } = music(id, 3, once(solos, (r, t, b) => {
+      assert.equal(b.praised.length, 1);
+      first = b.praised[0];
+      b.praise(t);
+      assert.equal(b.praised.length, 1, 'the same line again is not another');
+      assert.equal(first.times, 2);
+      for (const s of slips(b, t)) assert.match(s, /They clapped for these, oldest first: .* \(2 times\)/);
+    }));
+    assert.equal(first.inst, band.praised[0].inst);
+    band.play(arrange('waltz'), band.over + 1);
+    assert.equal(band.praised[0], first, 'and it is not forgotten with the next tune');
+  }
+  const band = new Band({ tune: arrange('rhythm') });
+  for (const s of slips(band, 40)) assert.match(s, /have not clapped yet/);
+  band.praised = ['unison', 'voices', 'recall', 'pounce'].map((how) => ({ inst: 'horn', kind: 'reply', how, beat: 1, times: 12 }));
+  band.answers = Array.from({ length: 4 }, () => ({ move: 'unison', came: 20 }));
+  for (const s of slips(band, 40)) assert.ok(s.length < 1800, `${s.length} characters`);
+});
+
+test('clapping for an answer is for that kind of answer, also one without a tune', () => {
+  const band = new Band({ tune: arrange('rhythm') });
+  const notes = [{ beat: 40, dur: 1, step: 5 }, { beat: 41, dur: 1, step: 6 }, { beat: 42, dur: 1, step: 7 }];
+  band.said = [{ inst: 'piano', kind: 'reply', how: 'lift', root: null, notes }];
+  band.reply = { start: 39, end: 43, move: 'lift', inst: 'piano' };
+  band.praise(43);
+  assert.deepEqual(band.praised.map((p) => [p.kind, p.how, p.inst]), [['reply', 'lift', 'piano']]);
+  band.reply = { start: 44, end: 48, move: 'hush', inst: null };
+  band.praise(46);
+  assert.deepEqual(band.praised.map((p) => p.how), ['lift', 'hush']);
+  assert.match(partSlip(band, 46).state, /the answer "lift" from the piano, then the answer "hush"\./);
 });

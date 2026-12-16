@@ -44,6 +44,15 @@ function exchangeWords(band) {
   })`).join(', then ');
 }
 
+/** What they clapped for: the only thing they ever say outright. */
+function praiseWords(band) {
+  if (!band.praised.length) return 'They have not clapped yet.';
+  const what = ({ inst, kind, how }) => ({
+    reply: `the answer "${how}"${inst ? ` from the ${PLAYER[inst]}` : ''}`, solo: `a ${PLAYER[inst]} solo`, theme: `the melody on the ${PLAYER[inst]}`, drums: 'the drums alone', yours: 'what they had just played themselves',
+  })[kind];
+  return `They clapped for these, oldest first: ${band.praised.map((p) => what(p) + (p.times > 1 ? ` (${p.times} times)` : '')).join(', then ')}. Clapping means they would gladly have more of that, when it fits; not every time.`;
+}
+
 function habitWords(band) {
   const heard = band.heard;
   if (heard.length < 3) return 'not known yet';
@@ -89,6 +98,7 @@ export function answerSlip(band, phrase, beat) {
       `The music now: ${musicWords(band, beat)}.`,
       `The band's last answers: ${exchangeWords(band)}.`,
       `How this visitor plays: ${habitWords(band)}.`,
+      praiseWords(band),
     ].join('\n'),
     questions: answerQuestions(ids),
   };
@@ -104,6 +114,7 @@ export function partSlip(band, beat) {
       `The music now: ${musicWords(band, beat)}.`,
       `The solos so far, oldest first: ${band.parts.slice(-5).map(name).join(', then ') || 'none yet'}.`,
       `The visitor last played ${Number.isFinite(band.lastOn) ? `${Math.max(1, Math.round((beat - band.lastOn) / band.bar))} bars ago` : 'nothing yet'}. How they play: ${habitWords(band)}.`,
+      praiseWords(band),
     ].join('\n'),
     questions: partQuestions(ids, band.tune.part / band.bar),
   };

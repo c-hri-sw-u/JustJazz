@@ -200,6 +200,7 @@ export class Band {
     this.phrases = 0;
     this.answers = []; // how the band answered: { move, by, end, came }
     this.parts = []; // who soloed, as ids from PARTS
+    this.praised = []; // what the visitor clapped for, also in the tunes before: { inst, kind, how, beat, times }
     this.planned = null; // the part a model asked for: { id, energy }
     this.quiet = null; // the band has dropped out: { from, until }
     this.asked = null; // the last thing a model was asked about
@@ -317,9 +318,9 @@ export class Band {
   // ---- applause: more of that
 
   /** Remember a line the band is about to play. `root` is the one it was made from, if somebody liked that. */
-  keep(inst, kind, notes, root = null) {
+  keep(inst, kind, notes, root = null, how = null) {
     const line = notes.map(({ beat, dur, midi }) => ({ beat, dur, step: midi === undefined ? null : stepOf(this.chordAt(beat), midi) }));
-    if (line.length) this.said = [...this.said, { inst, kind, root, notes: kind === 'drums' ? line : line.filter((n) => n.step !== null) }].slice(-6);
+    if (line.length) this.said = [...this.said, { inst, kind, root, how, notes: kind === 'drums' ? line : line.filter((n) => n.step !== null) }].slice(-6);
   }
   /** The visitor came in: the rest of it was never heard. */
   stopped(beat) {
@@ -338,6 +339,7 @@ export class Band {
     // It takes people a moment: a line that has only just begun is not what they mean.
     const line = heard.findLast((s) => s.notes[0].beat <= now - (s === own ? 0 : 1.5)) ?? heard.at(-1);
     if (!line) return null;
+    this.remember(line, now);
     let liked = line.root;
     if (!liked && line.kind !== 'drums' && line.notes.length > (line === own ? 1 : 2)) {
       const start = line.notes[0].beat;
@@ -358,6 +360,17 @@ export class Band {
       }
     }
     return { inst: line.inst, kind: line.kind, goesOn, notes: line.notes };
+  }
+
+  /** For the model to know them by: what they clapped for. Again for the same line is once more, not another one. */
+  remember({ inst, kind, how, notes }, now) {
+    let what = { inst, kind, how: how ?? null, beat: notes[0].beat, times: 1 };
+    // An answer without a tune is no line, but if it is what they have just heard, it is what they mean.
+    const r = this.reply;
+    if (r && kind !== 'yours' && ['pad', 'space', 'hush'].includes(r.move) && r.start > what.beat && r.start <= now - 1 && r.end > now - 4) what = { inst: r.inst, kind: 'reply', how: r.move, beat: r.start, times: 1 };
+    const same = this.praised.at(-1);
+    if (same && same.beat === what.beat && same.kind === what.kind) same.times++;
+    else this.praised = [...this.praised, what].slice(-4);
   }
 
   /** What the visitor is playing, or played last, as a line. At the drums it is no melody. */
@@ -680,7 +693,7 @@ export class Band {
         });
       }
       const lead = notes.filter((n) => n.inst === notes[0].inst);
-      this.keep(notes[0].inst, 'reply', lead);
+      this.keep(notes[0].inst, 'reply', lead, null, move);
       this.reply.end = Math.max(...notes.map((n) => n.beat + n.dur));
       if (inst === 'piano' && move !== 'unison') this.comp(notes[0].beat, 0.8, 0.4, 'reply');
       if (this.mine !== 'drums') this.fill(Math.ceil(this.reply.end), move === 'lift' ? 2 : 1, 'reply');
