@@ -40,7 +40,7 @@ export class Sound {
     cut.frequency.value = 220;
     cut.connect(room).connect(this.master);
     this.out = {};
-    for (const [inst, { gain, pan, wet }] of [...Object.entries(SOUNDS), ['drums', { gain: 0.5, pan: 0.1, wet: 0.42 }], ['crowd', { gain: 0.6, pan: 0, wet: 0.12 }], ['cat', { gain: 0.6, pan: 0.6, wet: 0.3 }]]) {
+    for (const [inst, { gain, pan, wet }] of [...Object.entries(SOUNDS), ['drums', { gain: 0.5, pan: 0.1, wet: 0.42 }], ['crowd', { gain: 0.6, pan: 0, wet: 0.12 }], ['cat', { gain: 0.22, pan: 0.6, wet: 0.3 }]]) {
       const g = ctx.createGain();
       g.gain.value = gain;
       const p = ctx.createStereoPanner();
