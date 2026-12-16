@@ -154,6 +154,7 @@ function showTune() {
   $('form').innerHTML = `<i class="end"></i>${'<i></i>'.repeat(tune.times)}<i class="end"></i>`;
   pieces = [...$('form').children];
   talk.bar = tune.bar;
+  stage.window.rain = tune.id === 'blues';
   how.chart(tune);
 }
 how.chart(tune);

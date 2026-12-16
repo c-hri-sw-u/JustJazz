@@ -55,6 +55,7 @@ The bass and the drums are hard to play alone, so there a key held down goes on 
 | `src/audio.js` | Sound: trumpet, piano and bass are samples, drums are synthetic |
 | `src/crowd.js` | The room, cheering and clapping: recordings in `assets`, in turn |
 | `src/stage.js` | The four instruments, how they move, and which one a click lands on |
+| `src/window.js` | The window at the right, and who walks by outside |
 | `src/crayon.js` | The crayon they are drawn with, after the pictures in `docs/style-ref` |
 | `src/angel.js` | The angel at the start of that line, who is the decision model: at rest, or thinking |
 | `tools/icon.html` | Draws the page’s icon, with the same crayon as the band |

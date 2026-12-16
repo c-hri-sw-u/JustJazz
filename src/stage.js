@@ -2,6 +2,7 @@
 // events that make the sound, so what is seen is what is heard.
 
 import { Crayon, curve, line, oval, hatch } from './crayon.js';
+import { Window, place } from './window.js';
 
 const W = 1600;
 const SLOT = W / 4; // everyone has the same room, and fills about 330 of it
@@ -120,6 +121,8 @@ export class Stage {
     this.drums = { ride: 0, snare: 0, kick: 0, hat: 0, crash: 0, sweep: 0, tom: 0, floor: 0, rim: 0 };
     this.brushes = REST.map((h) => ({ x: REACH[h][0], y: REACH[h][1], to: REACH[h], hit: 0, sweep: 0, at: -9 }));
     this.bounce = { horn: 0, bass: 0, piano: 0, drums: 0 }; // the floor under each
+    this.window = new Window();
+    this.look = 'light';
     this.talk = null; // the conversation, drawn along the bottom once there is one
     this.room = 0; // how far the band has moved up for it: 0 to 1
     this.seats = false; // shown once the music has started
@@ -146,6 +149,9 @@ export class Stage {
       this.fit = { ...rest, left: by(this.fit.left, left), scale: by(this.fit.scale, scale) };
     }
     this.fit.top += above;
+    // The window, where it will be once the band has moved up.
+    const then = beside(w, h - this.strip.height);
+    this.view = above || this.strip.behind ? null : place(w, then.left + 1550 * then.scale, this.strip.top - 10);
   }
 
   /** They played together with the visitor: the floor under them jumps, in the visitor's colour. */
@@ -153,6 +159,7 @@ export class Stage {
 
   /** 'light' or 'dark': the paper, and everything drawn on it. */
   paper(name) {
+    this.look = name;
     Object.assign(C, PAPERS[name]);
     Object.assign(COLOUR, C.keys);
     this.crayon.ink = C.ink;
@@ -264,6 +271,13 @@ export class Stage {
     if (this.seats && this.talk) {
       g.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
       this.talk.draw(g, this.crayon, { colour: COLOUR, ink: C.ink, paper: C.paper }, this.strip, beat, dt, this.calm);
+    }
+    if (this.seats && this.view) {
+      if (!calm) this.window.step(dt, Math.max(0, Math.min(1, beat - (this.beat ?? beat))), this.look === 'dark');
+      else this.window.glow = this.look === 'dark' ? 1 : 0;
+      this.beat = beat;
+      g.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
+      this.window.draw(g, this.crayon, { ink: C.ink, look: this.look, alpha: this.room }, this.view, calm ? 0 : beat, now, calm);
     }
     const { scale, left, top } = this.fit, s = scale * this.ratio;
     g.setTransform(s, 0, 0, s, left * this.ratio, top * this.ratio);
