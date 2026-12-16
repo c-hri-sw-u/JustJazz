@@ -140,12 +140,15 @@ export class Stage {
     // Where everyone stands before the music, and once it has started. They slide straight
     // from the one to the other.
     const above = this.strip.above ?? 0;
-    const then = beside(w, this.strip.behind ? h : h - above - this.strip.height);
+    const high = this.strip.behind ? h : h - above - this.strip.height;
+    const window = (fit) => (above || this.strip.behind ? null : place(w, fit.left + 1550 * fit.scale, this.strip.top - 10));
+    let then = beside(w, high);
+    if (w > 1100 && !window(then)) then = beside(w - 190, high); // room for the window, also without the keys
     then.top += above;
     const first = layout(w, h), by = (a, b) => a + (b - a) * this.room;
     this.fit = Object.fromEntries(Object.keys(then).map((k) => [k, typeof then[k] === 'number' ? by(first[k], then[k]) : then[k]]));
     // The window, where it will be once the band has moved up.
-    this.view = above || this.strip.behind ? null : place(w, then.left + 1550 * then.scale, this.strip.top - 10);
+    this.view = window(then);
   }
 
   /** They played together with the visitor: the floor under them jumps, in the visitor's colour. */

@@ -3,7 +3,8 @@ import { KEY_STEPS, isChordTone, noteAt, noteName, stepOf } from './music.js';
 import { Band, KIT } from './band.js';
 import { Sound } from './audio.js';
 import { Decider } from './decider.js';
-import { Stage, PLACES, COLOUR } from './stage.js';
+import { Stage, PLACES, COLOUR, LOOK } from './stage.js';
+import { Light } from './light.js';
 import { Talk } from './talk.js';
 import { Captions, answered, floor, REMEMBERED, FITTED, TAKEN, JOINED, PRAISED, CAROL, evening } from './captions.js';
 import * as how from './how.js';
@@ -31,6 +32,7 @@ let SPB = 60 / tune.bpm; // seconds to a beat
 const band = new Band({ tune });
 const sound = new Sound();
 const stage = new Stage($('stage'));
+const light = new Light($('light'));
 const talk = stage.talk = new Talk(); // what the visitor and the band have said to each other
 // A model that may choose for the band; ?rules keeps it out. On your own computer serve.py
 // asks it, and on the web the address in index.html does. With none, the rules choose.
@@ -635,6 +637,7 @@ function frame() {
   if (now < thrown.until && now > thrown.next) { stage.toss(); thrown.next = now + 0.09; }
   stage.window.thrill = started && band.where(beat).in !== 'over' ? band.thrill(beat) : 0;
   stage.frame(now, dt, band.leader(beat), beat);
+  light.frame(now, dt, { fit: stage.fit, view: stage.view, room: stage.seats ? stage.room : 0, leader: started ? band.leader(beat) : null, look: stage.look, ink: LOOK.ink, colours: LOOK, christmas: band.carols, background: band.background, calm: stage.calm });
   $('clap').classList.toggle('on', now < handsUntil);
   if (started) showWhere(beat);
   const ch = band.chordAt(beat);

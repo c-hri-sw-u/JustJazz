@@ -29,7 +29,7 @@ There is nothing to install beyond Node and Python 3, which serves the page.
 - Press Enter, or click *Applaud* at the bottom left, to applaud, and the whole room claps with you. The band hears it and plays up. It takes it as praise for the line just heard: whoever played that goes on with it, it gets a heart on the strip, and it comes back later in the tune, a little different each time. Clap right after a line of your own, and the band keeps that.
 - Every tune has a melody of its own, made up on the spot. The band plays it at the start and again at the end, with the solos in between. Play a few notes while the band is coming in, and it makes the melody out of yours. Later is not too late: what you play goes into the rest of the melody if the band is still at it, into the solos, where it is taken further, and into the melody at the end.
 - The cup at the top right is for music in the background, to work or eat by: nobody claps between the tunes, but the piano leads from one into the next, which is never far off in key or speed; the drums are soft and never solo, there is hardly a cymbal crash, and from the next one on each tune goes round the chords twice as often. The keys on the page are put away; play a note with the keyboard, or click an instrument, and it is over: you are on stage again. The browser remembers it, and `?background` in the address turns it on.
-- The tree at the top right turns Christmas on and off. Every visit begins without it. It snows outside, the trees are Christmas trees, every tune begins and ends with an old carol, on chords of its own, and the solos take pieces of carols further. What you play is in the carol once when it comes back at the end. They are all in the public domain.
+- The tree at the top right turns Christmas on and off. Every visit begins without it. It snows outside, the trees are Christmas trees, a garland of pine hangs behind the band, every tune begins and ends with an old carol, on chords of its own, and the solos take pieces of carols further. What you play is in the carol once when it comes back at the end. They are all in the public domain.
 - The line written at the top counts the evening: how long the band has played, how many tunes, and how many have stopped at the window to listen, the cat included.
 - Stop, and the band answers. Stay quiet, and it plays by itself, with a solo for everyone.
 
@@ -63,6 +63,7 @@ The bass and the drums are hard to play alone, so there a key held down goes on 
 | `src/crowd.js` | The room, cheering and clapping, and a cat: recordings in `assets`, in turn |
 | `src/stage.js` | The four instruments, how they move, and which one a click lands on |
 | `src/window.js` | The window at the right, and who walks by outside. The better the band plays, the more of them stop to listen |
+| `src/light.js` | The light in the room: on whoever has the floor, the lamps of the background, the garland of Christmas |
 | `src/crayon.js` | The crayon they are drawn with, after the pictures in `docs/style-ref` |
 | `src/angel.js` | The angel at the start of that line, who is the decision model: at rest, or thinking |
 | `tools/icon.html` | Draws the page’s icon, with the same crayon as the band |
