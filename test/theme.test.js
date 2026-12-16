@@ -117,6 +117,58 @@ test('coming in on the theme stops it; the visitor is answered, and it goes on a
   assert.equal(band.theme.seeded, false, 'too late to begin it');
 });
 
+/** Three notes from the beat that `when` says, and what came of them. */
+const says = (when) => (t, band) => [8, 10, 9].forEach((step, i) => {
+  const at = when(band) + i;
+  if (t >= at && t - 0.1 < at) band.userOn(t, step);
+  if (t >= at + 0.5 && t - 0.1 < at + 0.5) band.userOff(t);
+});
+
+test('what they play during the theme goes on in it, and the end of it stays', () => {
+  let here = 0, n = 0;
+  for (const id of ids) for (const inst of ['horn', 'piano', 'bass']) for (let seed = 1; seed < 6; seed++) {
+    const { band, tune, theme } = music(id, seed, { inst, act: says((b) => b.introEnd + 3 * b.bar) });
+    if (inst === 'bass') continue; // three notes of it back the others: nothing to take up, and nothing breaks
+    n++;
+    if (theme.some((e) => e.joined && e.beat < band.introEnd + band.themeBeats)) here++;
+    assert.ok(theme.some((e) => e.src && e.beat >= band.outroAt - band.themeBeats), `${id} ${inst}`);
+    assert.ok(theme.every((e) => !e.joined || e.inst !== inst || e.beat > band.lastOn + 30), 'not on their own instrument while they are about');
+    const size = 2 * tune.bar, last = band.theme.units[band.themeBeats / size - 1];
+    assert.ok(last.every((x) => x.src === undefined), 'it ends as it was');
+  }
+  assert.ok(here / n > 0.6, `${here} of ${n}`);
+});
+
+test('whenever it was, it is in the tune at the end, and the tune is still itself', () => {
+  for (const id of ids) for (let seed = 1; seed < 6; seed++) for (const clap of [false, true]) {
+    const say = says((b) => b.introEnd + b.themeBeats + 2 * b.bar);
+    let done = false;
+    const { band, theme } = music(id, seed, { act: (t, b) => {
+      say(t, b);
+      if (clap && !done && t > b.introEnd + b.themeBeats + 6 * b.bar + 8) done = !!b.praise(t);
+    } });
+    const back = theme.filter((e) => e.beat >= band.outroAt - band.themeBeats && e.beat < band.outroAt);
+    const lead = back.filter((e) => e.inst === back[0].inst), yours = lead.filter((e) => e.joined).length;
+    assert.ok(yours >= 3 && yours / lead.length < 0.6, `${id} ${seed} ${clap}: ${yours} of ${lead.length}`);
+  }
+});
+
+test('a solo takes their idea further, and lets it go in the end', () => {
+  const ways = new Set();
+  let early = 0, late = 0;
+  for (const id of ids) for (let seed = 1; seed < 8; seed++) {
+    const { band, p } = music(id, seed, { act: says((b) => b.introEnd + b.themeBeats + 2 * b.bar) });
+    const mine = p.filter((e) => e.how === 'recall' && e.tag === 'solo');
+    for (const line of new Set(mine.map((e) => e.line))) ways.add(mine.filter((e) => e.line === line).map((e) => `${e.src ?? ''}`).join());
+    if (mine.length) early++;
+    const tune = arrange('rhythm'), from = band.over + 1; // they have left: an hour later it is not still the same three notes
+    let top = band.play(tune, from);
+    for (let k = 0; k < 8; k++, top = band.play(tune, band.over)) for (let t = top; t < band.over; t += 0.5) { band.advance(t, t + 0.5); const e = band.take(t, t + 0.5); if (k === 7 && e.some((x) => x.how === 'recall')) late++; }
+  }
+  assert.ok(early > 35 && ways.size > 10, `${early} ${ways.size}`);
+  assert.ok(late < 25, `${late}`);
+});
+
 test('a tune ended early still says it once more', () => {
   const { band, theme } = music('funk', 2, { act: (t, band) => { if (Math.abs(t - band.introEnd - 70) < 0.06) band.finish(t); } });
   assert.ok(theme.some((e) => e.beat >= band.outroAt), 'on the last chords');

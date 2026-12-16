@@ -5,7 +5,7 @@ import { Sound } from './audio.js';
 import { Decider } from './decider.js';
 import { Stage, PLACES, COLOUR } from './stage.js';
 import { Talk } from './talk.js';
-import { Captions, answered, floor, REMEMBERED, FITTED, TAKEN, PRAISED, CAROL, evening } from './captions.js';
+import { Captions, answered, floor, REMEMBERED, FITTED, TAKEN, JOINED, PRAISED, CAROL, evening } from './captions.js';
 import * as how from './how.js';
 import * as cards from './cards.js';
 
@@ -60,15 +60,20 @@ function setMode(mode) {
   $('theme').setAttribute('aria-label', `Paper: ${mode === 'auto' ? 'auto, as your system has it' : mode}`);
 }
 setMode(root.dataset.mode);
-let modeShown;
+let wordShown;
+/** What a button at the top right has just done, in a word under it: one at a time. */
+function word(id, text) {
+  for (const x of ['mode', 'wish', 'calm']) $(x).classList.toggle('on', x === id);
+  $(id).textContent = text;
+  clearTimeout(wordShown);
+  wordShown = setTimeout(() => $(id).classList.remove('on'), 1400);
+}
 $('theme').onclick = () => {
   // From auto, first to the one that is not on now, so that a click always shows; then the other.
   const [now, other] = system.matches ? ['dark', 'light'] : ['light', 'dark'];
   setMode({ auto: other, [other]: now, [now]: 'auto' }[root.dataset.mode]);
   keep('theme', root.dataset.mode);
-  $('mode').classList.add('on');
-  clearTimeout(modeShown);
-  modeShown = setTimeout(() => $('mode').classList.remove('on'), 1400);
+  word('mode', $('mode').textContent);
   $('theme').blur(); // so that Space goes back to muting
 };
 system.addEventListener('change', () => { if (root.dataset.mode === 'auto') setMode('auto'); });
@@ -81,17 +86,34 @@ function setChristmas(on) {
   band.christmas(on);
   $('christmas').setAttribute('aria-pressed', on);
 }
-let wordShown;
 $('christmas').onclick = () => {
   const on = !band.carols;
   setChristmas(on);
-  $('wish').textContent = on ? 'Christmas' : 'No Christmas';
-  $('wish').classList.add('on');
-  clearTimeout(wordShown);
-  wordShown = setTimeout(() => $('wish').classList.remove('on'), 1400);
+  word('wish', on ? 'Christmas' : 'No Christmas');
   $('christmas').blur(); // so that Space goes back to muting
 };
 setChristmas(false); // every visit begins without it
+
+// ---- the background: for work, or dinner. No applause, soft drums, longer tunes
+
+function setBackground(on) {
+  root.classList.toggle('background', on);
+  band.background = on;
+  $('cup').setAttribute('aria-pressed', on);
+}
+$('cup').onclick = () => {
+  const on = !band.background;
+  setBackground(on);
+  keep('background', on ? 'on' : 'off');
+  if (!started) { // how long this one is has not been settled
+    TOP = band.play(tune, 0);
+    talk.clear(TOP);
+    showTune();
+  }
+  word('calm', on ? 'In the background' : 'On stage');
+  $('cup').blur(); // so that Space goes back to muting
+};
+setBackground(query.has('background') || kept('background') === 'on');
 
 // ---- the window that explains it. The band plays on behind it, but the keys are for reading.
 
@@ -141,7 +163,7 @@ const wake = () => { if (!sound.running) sound.ctx.resume().catch(() => {}); };
 addEventListener('keydown', (e) => {
   if (!e.metaKey && !e.ctrlKey && !e.altKey && !['Shift', 'Tab', 'Escape', 'CapsLock'].includes(e.key)) wake();
 });
-addEventListener('click', (e) => { if (!e.target.closest('#theme, #christmas, #help, .ask, #how')) wake(); });
+addEventListener('click', (e) => { if (!e.target.closest('#theme, #christmas, #cup, #help, .ask, #how')) wake(); });
 
 // ---- one tune after another, with applause in between
 
@@ -149,6 +171,7 @@ let handsUntil = 0; // the small hands clap until then
 let nextAt = Infinity; // when the next one starts, once this one is over
 function applause() {
   const now = clock();
+  if (band.background) { nextAt = now + 0.3; return; } // the piano leads on
   const seconds = sound.crowd.cheer() || 6; // 0: the visitor has only just set one off, and that will do
   nextAt = now + seconds + 0.5;
   handsUntil = now + seconds * 0.75;
@@ -157,7 +180,7 @@ function applause() {
 function nextTune() {
   nextAt = Infinity;
   releaseAll();
-  tune = setlist.next();
+  tune = setlist.next({ smooth: band.background });
   tunes++;
   const now = beatNow();
   SPB = 60 / tune.bpm;
@@ -174,13 +197,13 @@ function nextTune() {
 let pieces = [];
 function showTune() {
   $('title').textContent = tune.title;
-  $('form').innerHTML = `<i class="end"></i>${'<i></i>'.repeat(tune.times)}<i class="end"></i>`;
+  $('form').innerHTML = `<i class="end"></i>${'<i></i>'.repeat(band.times)}<i class="end"></i>`;
   pieces = [...$('form').children];
   talk.bar = tune.bar;
   stage.window.blue = tune.id === 'blues';
-  how.chart(tune);
+  how.chart(tune, band.times);
 }
-how.chart(tune);
+how.chart(tune, band.times);
 
 // ---- the kinds of tune: which of them the visitor has heard, and whether to play only some
 
@@ -219,7 +242,7 @@ function showWhere(beat) {
   const at = { intro: 0, tune: w.time, outro: pieces.length - 1, over: pieces.length }[w.in];
   pieces.forEach((p, i) => p.style.setProperty('--done', i < at ? 1 : i === at ? w.done.toFixed(3) : 0));
   const text = {
-    intro: tune.style, outro: 'Ending', over: 'Thank you!',
+    intro: tune.style, outro: 'Ending', over: band.background ? 'Another one soon' : 'Thank you!',
     tune: w.time === w.times ? `${tune.style} · last time round` : `${tune.style} · ${w.time} of ${w.times} times round`,
   }[w.in];
   if ($('phase').textContent !== text) $('phase').textContent = text;
@@ -364,7 +387,7 @@ function showEvent(e, at) {
   }
   if (e.src !== undefined && e.line > told) {
     told = e.line;
-    tell(e.how === 'theme' ? TAKEN(e.beat > (band.introEnd + band.outroAt) / 2) : e.tag === 'solo' ? REMEMBERED(e.inst) : answered(band.lastMove, e.inst, band.mine));
+    tell(e.how === 'theme' ? (e.joined ? JOINED : TAKEN)(e.beat > (band.introEnd + band.outroAt) / 2) : e.tag === 'solo' ? REMEMBERED(e.inst) : answered(band.lastMove, e.inst, band.mine));
   }
   if (e.tag === 'hand') return keepTime(at);
   struck[e.inst] = at;
@@ -508,7 +531,7 @@ addEventListener('keydown', (e) => {
     e.preventDefault();
     setVolume((sound.muted ? 0 : sound.volume) + nudge);
   }
-  if (e.code !== 'Space' || e.repeat || e.target === $('mute') || e.target === $('speaker') || e.target === $('theme') || e.target === $('christmas') || e.target === $('help') || e.target.closest?.('.ask')) return;
+  if (e.code !== 'Space' || e.repeat || e.target === $('mute') || e.target === $('speaker') || e.target === $('theme') || e.target === $('christmas') || e.target === $('cup') || e.target === $('help') || e.target.closest?.('.ask')) return;
   e.preventDefault();
   toggleMute();
 });
@@ -609,7 +632,7 @@ function frame() {
   showAngel();
   how.show(now, dt);
   const carol = started && band.theme.carol && band.inTheme(beat); // it has chords that are not on the map
-  how.follow(started && place === 'tune' && !carol ? beat : null, ch, carol ? `${band.theme.carol}, on chords of its own.` : started ? { intro: 'The introduction.', outro: 'The ending.', over: 'Applause.' }[place] : undefined);
+  how.follow(started && place === 'tune' && !carol ? beat : null, ch, carol ? `${band.theme.carol}, on chords of its own.` : started ? { intro: 'The introduction.', outro: 'The ending.', over: band.background ? 'A moment of quiet.' : 'Applause.' }[place] : undefined);
   if (ch.symbol !== shownChord) {
     shownChord = ch.symbol;
     keys.forEach((k, i) => {

@@ -70,12 +70,33 @@ test('it can begin and stop in the middle', () => {
   }
 });
 
-test('a phrase of the visitor is answered, but the carol stays', () => {
-  const { theme, band } = music('blues', 2, (t, b) => {
-    for (const i of [0, 1, 2]) { const at = b.introEnd - 10 + i; if (t >= at && t - 0.1 < at) b.userOn(t, 7 + i); if (t >= at + 0.5 && t - 0.1 < at + 0.5) b.userOff(t); }
-  });
-  assert.ok(band.replies > 0);
-  assert.ok(theme.every((e) => e.carol && e.src === undefined));
+test('a phrase of the visitor is answered, and is in the carol once when it comes back', () => {
+  for (const id of ids) for (let seed = 1; seed < 5; seed++) {
+    const { tune, theme, band } = music(id, seed, (t, b) => {
+      for (const i of [0, 1, 2]) { const at = b.introEnd + b.bar + i; if (t >= at && t - 0.1 < at) b.userOn(t, 7 + i); if (t >= at + 0.5 && t - 0.1 < at + 0.5) b.userOff(t); }
+    });
+    assert.ok(band.replies > 0);
+    const yours = theme.filter((e) => e.joined), size = 2 * tune.bar;
+    assert.ok(theme.filter((e) => e.beat < band.outroAt - band.themeBeats).every((e) => e.carol && e.src === undefined), `${id}: the first time as everybody knows it`);
+    assert.ok(yours.some((e) => e.src === 1), id);
+    assert.ok(yours.every((e) => !e.carol && e.beat >= band.outroAt - 2 * size && e.beat < band.outroAt - size + 0.01), `${id}: and the end of it is its own`);
+  }
+});
+
+test('in a solo a piece of a carol is an idea: it is taken further, and comes to rest', () => {
+  let lines = 0, rest = 0;
+  for (const id of ids) for (let seed = 1; seed < 8; seed++) {
+    const { p, tune, band } = music(id, seed), by = {};
+    for (const e of p) if (e.how === 'carol' && e.beat < band.outroAt - band.themeBeats) (by[e.line] ??= []).push(e);
+    const all = Object.values(by).filter((l) => l.length > 2).sort((a, b) => a[0].beat - b[0].beat);
+    all.forEach((l, i) => {
+      if (all[i + 1] && all[i + 1][0].inst === l[0].inst) return; // only the last of a turn
+      lines++;
+      const { chord } = tune.at(l.at(-1).beat);
+      if ([0, 3, 4].includes((l.at(-1).midis[0] - chord.root + 120) % 12)) rest++;
+    });
+  }
+  assert.ok(lines > 50 && rest / lines > 0.8, `${rest} of ${lines}`);
 });
 
 test('two tunes running do not have the same carol, where there is another', () => {

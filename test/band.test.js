@@ -84,7 +84,7 @@ test('coming in over the answer silences it at once', () => {
   const band = new Band({ tune, rng: seeded(1) });
   const start = { ...note(4, 0.4, 7), ...note(5, 0.4, 8), ...note(6, 0.4, 9), ...note(7, 0.4, 10) };
   const played = run(band, 0, 14, { ...start, ...note(9.6, 3, 12) });
-  assert.equal(played.filter((e) => e.tag === 'reply' && e.beat > 9.75).length, 0);
+  assert.equal(played.filter((e) => e.tag === 'reply' && e.beat > 9.75 && e.beat < 12.6).length, 0); // after that, the new phrase has its own answer
   assert.ok(band.takeNews().includes('cut-in'));
 });
 
@@ -97,7 +97,7 @@ test('nobody answers while a note is still held', () => {
 test('the piano plays less while the visitor does', () => {
   let alone = 0, along = 0;
   for (let seed = 0; seed < 20; seed++) {
-    const comps = (at) => run(new Band({ tune, rng: seeded(seed) }), 0, 40, at).filter((e) => e.tag === 'comp' && e.beat > 5).length;
+    const comps = (at) => run(new Band({ tune, rng: seeded(seed) }), 0, 40, at).filter((e) => (e.tag === 'comp' || (e.tag === 'fill' && e.inst === 'piano')) && e.beat > 5).length;
     alone += comps({});
     const busy = {};
     for (let t = 4; t < 40; t += 0.7) Object.assign(busy, note(t, 0.5, 5 + (Math.round(t) % 5)));
@@ -256,7 +256,7 @@ test('bass: steady beats walk under a solo, free playing leads, and the line com
   const fast = {};
   for (let i = 0; i < 14; i++) Object.assign(fast, note(4 + i / 2, 0.3, 2 + (i % 5)));
   let comps = 0;
-  for (let seed = 0; seed < 10; seed++) {
+  for (let seed = 0; seed < 40; seed++) {
     const free = at('bass', seed);
     const q = run(free, 0, 24, fast);
     assert.ok(q.some((e) => e.tag === 'reply' && e.inst !== 'bass'));
@@ -265,7 +265,7 @@ test('bass: steady beats walk under a solo, free playing leads, and the line com
     assert.ok(count(q, 'drums', 'time', 8, 11) >= 3, 'a pulse under it');
     comps += count(q, 'piano', 'comp', 8, 12);
   }
-  assert.ok(comps >= 5, `the piano stays: ${comps}`);
+  assert.ok(comps >= 14, `the piano stays: ${comps}`);
 });
 
 test('drums: keeping time backs the band; a burst stops it, and the horn answers', () => {

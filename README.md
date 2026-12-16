@@ -27,8 +27,9 @@ There is nothing to install beyond Node and Python 3, which serves the page.
 - Space mutes the sound and brings it back; the up and down arrows change the volume. The speaker at the top right shows both, and has a slider when you point at it.
 - The band plays a set: seven kinds of tune, shuffled: swing, a blues, a ballad, a bossa nova, a modal tune, funk and a jazz waltz, each time in another key, at another speed, and with another way in and out. The name at the top left says which it is; the line under it has a piece for the introduction, one for each time round the chords, and one for the ending. Then the room claps, and the next one starts. Add `?tune=blues` (or `rhythm`, `ballad`, `bossa`, `modal`, `funk`, `waltz`) to the address to begin with that one, or `?only=funk` to hear nothing else; `?only=funk,blues` keeps to those two. The cards on the manual's Jazz page do the same, and write it into the address. Each kind has three sets of chords, so when it comes round again the key and the chords are different.
 - Press Enter, or click *Applaud* at the bottom left, to applaud, and the whole room claps with you. The band hears it and plays up. It takes it as praise for the line just heard: whoever played that goes on with it, it gets a heart on the strip, and it comes back later in the tune, a little different each time. Clap right after a line of your own, and the band keeps that.
-- Every tune has a melody of its own, made up on the spot. The band plays it at the start and again at the end, with the solos in between. Play a few notes while the band is coming in, and it makes the melody out of yours.
-- The tree at the top right turns Christmas on and off. Every visit begins without it. It snows outside, the trees are Christmas trees, every tune begins and ends with an old carol, on chords of its own, and the solos are made of pieces of carols. They are all in the public domain.
+- Every tune has a melody of its own, made up on the spot. The band plays it at the start and again at the end, with the solos in between. Play a few notes while the band is coming in, and it makes the melody out of yours. Later is not too late: what you play goes into the rest of the melody if the band is still at it, into the solos, where it is taken further, and into the melody at the end.
+- The cup at the top right is for music in the background, to work or eat by: nobody claps between the tunes, but the piano leads from one into the next, which is never far off in key or speed; the drums are soft and never solo, there is hardly a cymbal crash, and from the next one on each tune goes round the chords twice as often. You can still play along. The browser remembers it, and `?background` in the address turns it on.
+- The tree at the top right turns Christmas on and off. Every visit begins without it. It snows outside, the trees are Christmas trees, every tune begins and ends with an old carol, on chords of its own, and the solos take pieces of carols further. What you play is in the carol once when it comes back at the end. They are all in the public domain.
 - The line written at the top counts the evening: how long the band has played, how many tunes, and how many have stopped at the window to listen, the cat included.
 - Stop, and the band answers. Stay quiet, and it plays by itself, with a solo for everyone.
 
@@ -48,8 +49,9 @@ The bass and the drums are hard to play alone, so there a key held down goes on 
 | File | What it does |
 |---|---|
 | `src/music.js` | Harmony: which notes fit, and which chord an odd note should get |
-| `src/tune.js` | The tunes: their chords, speed, feel and ending, and the order they come in |
+| `src/tune.js` | The tunes: their chords, speed, feel and ending, and the order they come in. In those with `jump`, the swing tune and the blues, the players answer each other all the time |
 | `src/theme.js` | The melody of a tune: made from one small idea, which may be the visitor's |
+| `src/solo.js` | What a soloist plays: an idea, what becomes of it, and how a turn climbs |
 | `src/carols.js` | Christmas: twelve old carols as notes and chords, and which kinds of tune they suit |
 | `src/band.js` | How the band listens and answers. It never waits for anybody |
 | `src/moves.js` | The fourteen ways to answer and the parts to play alone, each with words for a model and a weight for the rules |

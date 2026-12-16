@@ -119,25 +119,30 @@
   #theme g { display: none; }
   :root[data-mode="light"] #theme .sun, :root[data-mode="dark"] #theme .moon, :root[data-mode="auto"] #theme .both { display: block; }
   #theme .bare { fill: none; }
-  /* Christmas: a bare, faint tree, or one that has grown, with its star and lights on and a line under it, as under a tab. */
-  #christmas { position: relative; }
-  #christmas::before { content: ""; position: absolute; left: 1px; right: 1px; bottom: -7px; height: 5px; border-radius: 60% 40% 55% 45% / 70% 60% 40% 50%; background: var(--horn-note); rotate: -2deg; scale: 0 1; transform-origin: left; transition: scale .25s ease-out; }
-  .christmas #christmas::before { scale: 1; }
-  #christmas svg { opacity: .6; transform-origin: 50% 90%; transition: scale .3s cubic-bezier(.3, 1.8, .6, 1), opacity .15s; }
-  #christmas:hover svg { opacity: 1; }
+  /* The cup, for music in the background: faint, or full and steaming, with the same line under it. Christmas: a bare, faint tree, or one that has grown, with its star and lights on and a line under it, as under a tab. */
+  #christmas, #cup { position: relative; }
+  :is(#christmas, #cup)::before { content: ""; position: absolute; left: 1px; right: 1px; bottom: -7px; height: 5px; border-radius: 60% 40% 55% 45% / 70% 60% 40% 50%; background: var(--horn-note); rotate: -2deg; scale: 0 1; transform-origin: left; transition: scale .25s ease-out; }
+  .christmas #christmas::before, .background #cup::before { scale: 1; }
+  :is(#christmas, #cup) svg { opacity: .6; transform-origin: 50% 90%; transition: scale .3s cubic-bezier(.3, 1.8, .6, 1), opacity .15s; }
+  :is(#christmas, #cup):hover svg { opacity: 1; }
+  .background #cup svg { opacity: 1; }
+  #cup .steam { opacity: 0; transition: opacity .3s; }
+  .background #cup .steam { opacity: 1; }
+  .background #cup .cup { fill: var(--horn); }
   .christmas #christmas svg { opacity: 1; scale: 1.22; }
   .christmas #christmas circle { animation: twinkle 1.6s ease-in-out infinite; }
   .christmas #christmas circle:nth-of-type(even) { animation-delay: -.8s; }
   @keyframes twinkle { 50% { opacity: .25; } }
   @media (prefers-reduced-motion: reduce) { .christmas #christmas circle { animation: none; } }
-  #christmas svg { position: relative; display: block; width: 36px; height: 36px; fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  :is(#christmas, #cup) svg { position: relative; display: block; width: 36px; height: 36px; fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   #christmas .lit { opacity: 0; stroke: none; transition: opacity .15s; }
   .christmas #christmas .lit { opacity: 1; }
   .christmas #christmas .tree { fill: var(--fir); }
-  #wish { translate: -50% 6px; left: 50%; white-space: nowrap; }
+  :is(#wish, #calm) { translate: -50% 6px; left: 50%; white-space: nowrap; }
   #mode { right: 0; width: 36px; }
-  #mode, #wish { position: absolute; top: 100%; text-align: center; font-size: 13px; font-weight: 600; opacity: 0; transition: opacity .4s; pointer-events: none; }
-  :is(#mode, #wish).on { opacity: 1; transition-duration: .1s; }
+  #mode, #wish, #calm { position: absolute; top: 100%; text-align: center; font-size: 13px; font-weight: 600; opacity: 0; transition: opacity .4s; pointer-events: none; }
+  :is(#mode, #wish, #calm).on { opacity: 1; transition-duration: .1s; }
+  #sound:has(.on) :is(#mode, #wish, #calm):not(.on) { transition-duration: 0s; }
   #volume { appearance: none; -webkit-appearance: none; width: 110px; height: 20px; margin: 0; background: linear-gradient(var(--ink) 0 0) left / calc(9px + (100% - 18px) * var(--at)) 6px no-repeat, linear-gradient(color-mix(in srgb, var(--ink) 25%, var(--paper)) 0 0) center / 100% 6px no-repeat; border-radius: 99px; cursor: pointer; opacity: 0; transition: opacity .2s; }
   #sound:has(#speaker:hover) #volume, #volume:is(:hover, :focus-visible) { opacity: 1; }
   #volume::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--card); border: 1.5px solid var(--ink); }
@@ -432,12 +437,13 @@
     <h3 id="melody">A melody, made up just now</h3>
     <p>Every tune here gets a melody of its own, and you can begin it. Musicians call it the head.</p>
     <ol>
-      <li><b>First, the melody</b>While the band is coming in, play three or four notes and stop. They make the melody out of yours. If you don’t, they think of one.</li>
+      <li><b>First, the melody</b>While the band is coming in, play three or four notes and stop. They make the melody out of yours. If you don’t, they think of one, and what you play later still finds its way in, at the latest when the melody comes back at the end.</li>
       <li><b>Then, the solos</b>One player after another makes up something new. Come in whenever you like.</li>
-      <li><b>The melody again</b>When it comes back, the tune is nearly over. If you began it, listen for your notes.</li>
+      <li><b>The melody again</b>When it comes back, the tune is nearly over. Listen for your notes: something you played is in it.</li>
     </ol>
 
-    <p>Is it Christmas? <span class="try">Press the tree at the top right.</span> Then it snows outside, and the melodies and the solos are made from old carols.</p>
+    <p>Want it only in the background, while you work or eat? <span class="try">Press the cup at the top right.</span> Then nobody claps, the drums stay soft and never solo, and from the next tune on each lasts twice as long. Play along whenever you like: they still answer.</p>
+    <p>Is it Christmas? <span class="try">Press the tree at the top right.</span> Then it snows outside, and the melodies and the solos are made from old carols. Play something, and it turns up in the carol at the end.</p>
     <h3>The map everybody shares</h3>
     <p>How can people who never rehearsed play together? They all know the same row of chords. They go round it again and again, and make up something new on top every time. This is the one they are on:</p>
     <div id="map" aria-hidden="true"></div>
@@ -475,6 +481,10 @@
     <path class="wave w1" d="M28 17.5q3 4.5 0 9"/><path class="wave w2" d="M33 13.5q6 8.5 0 17"/><path class="wave w3" d="M38 9.5q9 12.5 0 25"/>
     <path class="cross" d="M29.5 17.5l9 9m0-9l-9 9"/>
   </svg></button>
+  <button id="cup" aria-label="Background music" aria-pressed="false"><svg viewBox="0 0 36 36" aria-hidden="true">
+    <path class="cup" d="M7 15.500q9-1 18.500 0 .3 7-2.600 12-1 1.800-3 1.900-4 .3-7.400 0-2-.2-3-1.900-2.800-5-2.500-12z"/><path d="M25.300 17.800q5.200-1 5 2.900-.3 4-6.600 4.300M6 32.300q10.500 1 21 0"/>
+    <g class="steam"><path d="M12.500 11.500q-2-2 0-4t0-4M19.500 11.500q-2-2 0-4t0-4"/></g>
+  </svg><span id="calm" aria-hidden="true"></span></button>
   <button id="christmas" aria-label="Christmas" aria-pressed="false"><svg viewBox="0 0 36 36" aria-hidden="true">
     <path d="M18 28v4.500"/><path class="tree" d="M18 6.500q-2 5-6 7.800l3.300-.3q-2.300 4.200-6 7l3.600-.4q-2 4-6.200 7.400 11.300 1.200 22.600 0-4.200-3.400-6.200-7.400l3.600.4q-3.700-2.800-6-7l3.300.3q-4-2.800-6-7.800z"/>
     <g class="lit"><path fill="#f0bf48" d="M18 1.200l1.500 3.500 3.700.4-2.800 2.500.8 3.700L18 9.400l-3.200 1.900.8-3.700-2.800-2.500 3.700-.4z"/><circle cx="16.400" cy="15.500" r="1.500" fill="#ee8a5f"/><circle cx="20" cy="19.500" r="1.500" fill="#f0bf48"/><circle cx="14" cy="24" r="1.500" fill="#eb9ea1"/><circle cx="21.800" cy="25" r="1.500" fill="#74c3c6"/></g>

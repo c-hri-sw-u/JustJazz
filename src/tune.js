@@ -10,11 +10,13 @@ const RHYTHM = 'Bbmaj7 G7b9 | Cm7 F7 | Dm7 G7b9 | Cm7 F7 | Fm7 Bb7 | Ebmaj7 Ab7'
  * chords for the same kind of tune, so that it is not the same one every time. `bar` is the beats in
  * a bar, four unless it says otherwise. `feel` is how the
  * bass, drums and piano go about it. `part` is how many bars a soloist gets, and `times`
- * how often the band goes round.
+ * how often the band goes round. In those that have `jump` the players answer each other all
+ * the time (band.js). `swing` is where the off-beat falls at a middling speed: the slower they
+ * play, the later. `late` is how many seconds a soloist leans back; in funk nobody does.
  */
 export const SONGS = {
   rhythm: {
-    name: 'Rhythm changes', style: 'Swing', feel: 'swing', swing: 0.64, bpm: [120, 144], keys: ['Bb', 'Ab', 'C', 'Eb'], part: 8, times: 3,
+    name: 'Rhythm changes', style: 'Swing', feel: 'swing', swing: 0.69, late: 0.028, jump: true, bpm: [120, 144], keys: ['Bb', 'Ab', 'C', 'Eb'], part: 8, times: 3,
     rows: [
       ['A', `${RHYTHM} | Dm7 G7b9 | Cm7 F7`],
       ['A', `${RHYTHM} | Cm7 F7 | Bbmaj7`],
@@ -42,7 +44,7 @@ export const SONGS = {
     shape: 'This one goes A A B A: a part, nearly the same again, something different, and home.',
   },
   blues: {
-    name: 'Blues', style: 'Slow swing', feel: 'swing', swing: 0.66, bpm: [96, 116], keys: ['F', 'Bb', 'C', 'Eb'], part: 12, times: 6,
+    name: 'Blues', style: 'Slow swing', feel: 'swing', swing: 0.71, late: 0.028, jump: true, bpm: [96, 116], keys: ['F', 'Bb', 'C', 'Eb'], part: 12, times: 6,
     rows: [['1', 'F7 | Bb7 | F7 | F7'], ['2', 'Bb7 | Bb7 | F7 | D7b9'], ['3', 'Gm7 | C7 | F7 D7b9 | Gm7 C7']],
     others: [
       [
@@ -63,7 +65,7 @@ export const SONGS = {
     shape: 'A blues is twelve bars in three lines, and the numbers in front count them.',
   },
   ballad: {
-    name: 'Ballad', style: 'Slow, with brushes', feel: 'ballad', swing: 0.6, bpm: [66, 74], keys: ['Eb', 'Db', 'F', 'Bb'], part: 8, times: 2,
+    name: 'Ballad', style: 'Slow, with brushes', feel: 'ballad', swing: 0.62, late: 0.045, bpm: [66, 74], keys: ['Eb', 'Db', 'F', 'Bb'], part: 8, times: 2,
     rows: [
       ['A', 'Ebmaj7 | Cm7 | Fm7 | Bb7 | Gm7 | C7b9 | Fm7 | Bb7'],
       ['B', 'Bbm7 Eb7 | Abmaj7 | Abm7 | Db7 | Ebmaj7 C7b9 | Fm7 Bb7 | Ebmaj7 C7b9 | Fm7 Bb7'],
@@ -85,7 +87,7 @@ export const SONGS = {
     shape: 'This one has two halves: A, and B, which takes it somewhere else and back.',
   },
   bossa: {
-    name: 'Bossa nova', style: 'Straight, not swung', feel: 'bossa', swing: 0.5, bpm: [124, 138], keys: ['D', 'C', 'G', 'F'], minor: true, part: 8, times: 4,
+    name: 'Bossa nova', style: 'Straight, not swung', feel: 'bossa', swing: 0.5, late: 0.02, bpm: [124, 138], keys: ['D', 'C', 'G', 'F'], minor: true, part: 8, times: 4,
     rows: [
       ['A', 'Dm7 | Dm7 | Gm7 | C7 | Fmaj7 | Bbmaj7 | Em7b5 | A7b9'],
       ['B', 'Dm7 | Dm7 | Gm7 | C7 | Fmaj7 Bbmaj7 | Em7b5 A7b9 | Dm7 | Em7b5 A7b9'],
@@ -107,7 +109,7 @@ export const SONGS = {
     shape: 'This one has two halves: A, and B, which takes it somewhere else and back.',
   },
   modal: {
-    name: 'Modal', style: 'Few chords, lots of room', feel: 'modal', swing: 0.62, bpm: [124, 138], keys: ['D', 'C', 'F', 'G'], minor: true, part: 8, times: 4,
+    name: 'Modal', style: 'Few chords, lots of room', feel: 'modal', swing: 0.65, late: 0.028, bpm: [124, 138], keys: ['D', 'C', 'F', 'G'], minor: true, part: 8, times: 4,
     rows: [
       ['A', 'Dm7 | Dm7 | Dm7 | Dm7 | Dm7 | Dm7 | Dm7 | Dm7'],
       ['B', 'Fm7 | Fm7 | Fm7 | Fm7 | Ebm7 | Ebm7 | Ebm7 | Ebm7'],
@@ -160,7 +162,7 @@ export const SONGS = {
     shape: 'This one goes A A B A: a part, the same again, something different, and home.',
   },
   waltz: {
-    name: 'Jazz waltz', style: 'Three beats in a bar', feel: 'waltz', bar: 3, swing: 0.62, bpm: [132, 150], keys: ['G', 'F', 'Bb', 'C'], part: 8, times: 4,
+    name: 'Jazz waltz', style: 'Three beats in a bar', feel: 'waltz', bar: 3, swing: 0.65, late: 0.02, bpm: [132, 150], keys: ['G', 'F', 'Bb', 'C'], part: 8, times: 4,
     rows: [
       ['A', 'Gmaj7 | Am7 | Bm7 | Am7 | Gmaj7 | Em7 | Am7 | D7'],
       ['B', 'Bm7 | E7b9 | Am7 | D7 | Bm7 | Bb7 | Am7 | D7'],
@@ -224,7 +226,9 @@ export function arrange(id, { key = SONGS[id].keys[0], way = 0, bpm = Math.round
     shape: song.shape,
     bpm,
     bar: size, // beats
-    swing: song.swing, // where the off-beat falls inside a beat; 0.5 is straight
+    jump: !!song.jump,
+    late: song.late ?? 0,
+    swing: song.swing === 0.5 ? 0.5 : song.swing + ((song.bpm[0] + song.bpm[1]) / 2 - bpm) * 0.0008, // where the off-beat falls inside a beat; 0.5 is straight
     rows: rows.map((r) => ({ letter: r.letter, bars: r.bars.length })),
     beats: bars.length * size,
     part: song.part * size,
@@ -242,7 +246,7 @@ export function arrange(id, { key = SONGS[id].keys[0], way = 0, bpm = Math.round
  */
 export class Setlist {
   constructor({ rng = Math.random, first, only = [] } = {}) {
-    Object.assign(this, { rng, first, last: null, played: {} });
+    Object.assign(this, { rng, first, last: null, now: null, played: {} });
     this.choose(only);
   }
   /** From the next one on, only these kinds, or with none of them, all. */
@@ -251,21 +255,27 @@ export class Setlist {
     this.all = this.only.length ? this.only : Object.keys(SONGS);
     this.left = [];
   }
-  next() {
+  /** `smooth`: one thing leads to another, so the next tune is not far off in speed and key. */
+  next({ smooth = false } = {}) {
     if (!this.left.length) this.left = [...this.all];
     const others = this.left.filter((id) => id !== this.last);
     let choice = others.length ? others : this.left;
     if (this.first && Object.hasOwn(SONGS, this.first)) choice = [this.first];
     this.first = null;
     const pick = (list) => list[Math.floor(this.rng() * list.length)];
-    const id = pick(choice);
+    const middle = (id) => SONGS[id].bpm[0] + SONGS[id].bpm[1], fifths = (a, b) => { const d = ((b - a) * 7 + 120) % 12; return Math.min(d, 12 - d); };
+    const near = (list, by) => { const least = Math.min(...list.map(by)); return list.filter((x) => by(x) === least); };
+    const from = smooth ? this.now : null;
+    const id = pick(from ? near([pick(choice), pick(choice)], (x) => Math.abs(middle(x) - middle(from.id))) : choice);
     this.left = this.left.filter((x) => x !== id);
     this.last = id;
     const song = SONGS[id], before = this.played[id];
     const [slow, fast] = song.bpm;
-    const key = pick(song.keys.filter((k) => k !== before?.key));
+    const keys = song.keys.filter((k) => k !== before?.key), sharps = (k, minor) => chord(`${k}7`).root + (minor ? 3 : 0); // a minor key is as near as the major that shares its notes
+    const key = pick(from ? near(keys, (k) => fifths(sharps(from.key, SONGS[from.id].minor), sharps(k, song.minor))) : keys);
     const way = pick([0, ...song.others.map((_, i) => i + 1)].filter((w) => w !== before?.way));
     this.played[id] = { key, way };
+    this.now = { id, key };
     return arrange(id, { key, way, bpm: Math.round(slow + this.rng() * (fast - slow)) });
   }
 }

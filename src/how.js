@@ -30,8 +30,8 @@ $('answers').innerHTML = PICTURES.map((p) => `<figure>${picture(p)}<figcaption><
 
 const spell = (symbol) => symbol.replace(/^([A-G])b/, '$1♭').replace('b9', '♭9').replace('b5', '♭5');
 
-/** Draw the map of another tune: a box for each bar, with its chords in it. */
-export function chart(next) {
+/** Draw the map of another tune: a box for each bar, with its chords in it. They go round it so many `times`. */
+export function chart(next, times = next.times) {
   tune = next;
   let bar = 0;
   $('map').style.setProperty('--bars', tune.rows[0].bars);
@@ -43,10 +43,10 @@ export function chart(next) {
   }).join('')}`).join('');
   $('map').classList.toggle('long', tune.rows[0].bars > 4);
   cells = [...$('map').querySelectorAll('i')];
-  const some = ['', 'one', 'two', 'three', 'four', 'five', 'six'];
+  const some = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
   $('row').textContent = tune.rows[0].letter === 'A' ? 'A letter is a part' : 'A number is a line'; // a blues only counts them
   $('beats').textContent = some[tune.bar];
-  $('rounds').textContent = tune.times === 2 ? 'twice' : `${some[tune.times]} times`;
+  $('rounds').textContent = times === 2 ? 'twice' : `${some[times]} times`;
   $('tune').textContent = tune.title;
   for (const part of ['about', 'listen', 'join', 'shape']) $(part).textContent = tune[part];
 }

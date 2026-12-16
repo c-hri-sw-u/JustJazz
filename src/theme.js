@@ -89,6 +89,8 @@ export function motifFrom(phrase, tune, rng, pitched = true) {
 
 /** A line somebody played, as a unit of a theme. */
 export const unitFrom = (phrase, tune, rng) => lengths(motifFrom(phrase, tune, rng).map(({ t, step }) => ({ t, step })), tune.bar, RHYTHMS[tune.feel].longest);
+/** The same for something of the visitor's, where every note still knows which of theirs it was. */
+export const unitOf = (phrase, tune, rng) => lengths(motifFrom(phrase, tune, rng, phrase[0].midi !== null), tune.bar, RHYTHMS[tune.feel].longest);
 
 // How eight bars are made of units: the motif, moved, something different, and an end.
 const EIGHT = [['motif', 'moved', 'motif', 'end'], ['motif', 'motif', 'moved', 'end'], ['motif', 'moved', 'other', 'end'], ['motif', 'other', 'motif', 'end']];
