@@ -1,20 +1,23 @@
 // Sound. Pitched instruments are samples (FluidR3, from a public CDN); until one
 // has loaded, or with no network, a plain synthetic tone stands in. Drums are synthetic.
 // The gains are large because the samples are recorded quietly.
+//
+// A sample is the same every time, and a player never is. So no two notes are quite alike:
+// a loud one is brighter and a soft one darker, and the trumpet has breath and some grit.
 
 import { Crowd } from './crowd.js';
 
 const CDN = 'https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM';
 const FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 const SOUNDS = {
-  horn: { name: 'muted_trumpet', from: 52, to: 91, every: 3, gain: 3, pan: -0.15, wet: 0.35, wave: 'sawtooth', release: 0.09 },
-  piano: { name: 'acoustic_grand_piano', from: 46, to: 91, every: 3, gain: 3.6, pan: 0.25, wet: 0.2, wave: 'triangle', release: 0.18 },
-  bass: { name: 'acoustic_bass', from: 25, to: 61, every: 3, gain: 2, pan: 0, wet: 0.06, wave: 'triangle', release: 0.08 },
+  horn: { name: 'muted_trumpet', from: 52, to: 91, every: 3, gain: 4.2, pan: -0.15, wet: 0.5, wave: 'sawtooth', release: 0.09 },
+  piano: { name: 'acoustic_grand_piano', from: 46, to: 91, every: 3, gain: 3.6, pan: 0.25, wet: 0.6, wave: 'triangle', release: 0.18 },
+  bass: { name: 'acoustic_bass', from: 25, to: 61, every: 3, gain: 2, pan: 0, wet: 0.15, wave: 'triangle', release: 0.08 },
 };
 
 export class Sound {
-  constructor() {
-    const ctx = (this.ctx = new AudioContext({ latencyHint: 'interactive' }));
+  constructor(ctx = new AudioContext({ latencyHint: 'interactive' })) {
+    this.ctx = ctx;
     this.voices = new Set();
     this.user = new Map(); // the visitor's notes, by what holds them
     this.muted = false;
@@ -30,10 +33,14 @@ export class Sound {
     this.master.connect(limiter);
 
     const room = ctx.createConvolver();
-    room.buffer = this.roomSound(1.6);
-    room.connect(this.master);
+    room.buffer = this.roomSound(2.1);
+    // No low notes in it: they would only make it muddy.
+    const cut = ctx.createBiquadFilter();
+    cut.type = 'highpass';
+    cut.frequency.value = 220;
+    cut.connect(room).connect(this.master);
     this.out = {};
-    for (const [inst, { gain, pan, wet }] of [...Object.entries(SOUNDS), ['drums', { gain: 0.5, pan: 0.1, wet: 0.15 }], ['crowd', { gain: 0.6, pan: 0, wet: 0.12 }]]) {
+    for (const [inst, { gain, pan, wet }] of [...Object.entries(SOUNDS), ['drums', { gain: 0.5, pan: 0.1, wet: 0.42 }], ['crowd', { gain: 0.6, pan: 0, wet: 0.12 }]]) {
       const g = ctx.createGain();
       g.gain.value = gain;
       const p = ctx.createStereoPanner();
@@ -41,29 +48,51 @@ export class Sound {
       const send = ctx.createGain();
       send.gain.value = wet;
       g.connect(p).connect(this.master);
-      p.connect(send).connect(room);
+      p.connect(send).connect(cut);
       this.out[inst] = g;
     }
     this.noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    this.rasp = this.raspSound();
+    this.grit = gritCurve();
     this.crowd = new Crowd(ctx, this.out.crowd);
     this.loaded = this.load();
   }
 
   get running() { return this.ctx.state === 'running'; }
 
+  /**
+   * A small club: a few walls that answer at once, and then a tail. The high part of it is
+   * gone sooner, as it is where there are curtains and people.
+   */
   roomSound(seconds) {
-    const { ctx } = this;
-    const b = ctx.createBuffer(2, ctx.sampleRate * seconds, ctx.sampleRate);
+    const { ctx } = this, rate = ctx.sampleRate;
+    const b = ctx.createBuffer(2, rate * seconds, rate);
     for (let c = 0; c < 2; c++) {
       const d = b.getChannelData(c);
       let low = 0;
-      for (let i = 0; i < d.length; i++) {
-        low += 0.35 * ((Math.random() * 2 - 1) - low);
-        d[i] = low * (1 - i / d.length) ** 3;
+      for (let i = Math.floor(rate * 0.018); i < d.length; i++) {
+        const t = i / rate;
+        low += (0.06 + 0.5 * Math.exp(-t * 4)) * ((Math.random() * 2 - 1) - low);
+        d[i] = low * Math.exp(-t * 3.7) * Math.min(1, (t - 0.018) / 0.02) * (1 - t / seconds);
       }
+      for (const [t, level] of [[0.011, 0.2], [0.019, -0.16], [0.027, 0.14], [0.038, -0.1], [0.053, 0.08]]) d[Math.floor(rate * t * (c ? 1.09 : 1))] += level;
     }
+    return b;
+  }
+
+  /** The roughness of lips: a slow, uneven shaking, between 15 and 60 times a second. */
+  raspSound() {
+    const { ctx } = this, rate = ctx.sampleRate;
+    const b = ctx.createBuffer(1, rate * 3, rate), d = b.getChannelData(0);
+    let a = 0, slow = 0, peak = 0;
+    for (let i = 0; i < d.length; i++) {
+      a += (Math.PI * 2 * 60 / rate) * ((Math.random() * 2 - 1) - a);
+      slow += (Math.PI * 2 * 15 / rate) * (a - slow);
+      peak = Math.max(peak, Math.abs(d[i] = a - slow));
+    }
+    for (let i = 0; i < d.length; i++) d[i] /= peak;
     return b;
   }
 
@@ -76,7 +105,7 @@ export class Sound {
         jobs.push(fetch(url)
           .then((r) => { if (!r.ok) throw new Error(`${r.status}`); return r.arrayBuffer(); })
           .then((data) => this.ctx.decodeAudioData(data))
-          .then((buffer) => this.samples[inst].push({ midi: m, buffer, skip: leadIn(buffer) })));
+          .then((buffer) => this.samples[inst].push({ midi: m, buffer, ...measure(buffer) })));
       }
     }
     const failed = (await Promise.allSettled(jobs)).filter((j) => j.status === 'rejected');
@@ -104,24 +133,22 @@ export class Sound {
       base = 440 * 2 ** ((midi - 69) / 12);
       vel *= 0.05;
     }
-    src.connect(env);
+    const loud = Math.min(1, near ? vel : vel * 20);
+    const also = []; // what else sounds for it, and has to stop with it
     pitch.setValueAtTime(base, at);
-    let lfo;
-    if (inst === 'horn') {
-      // Reach up into the note, and shake it once it has been held.
-      pitch.setValueAtTime(base * 0.972, at);
-      pitch.exponentialRampToValueAtTime(base, at + 0.07);
-      lfo = ctx.createOscillator();
-      lfo.frequency.value = 5.2;
-      const depth = ctx.createGain();
-      depth.gain.setValueAtTime(0, at);
-      depth.gain.setValueAtTime(0, at + 0.35);
-      depth.gain.linearRampToValueAtTime(base * 0.009, at + 0.9);
-      lfo.connect(depth).connect(pitch);
-      lfo.start(at);
-    }
+    if (inst === 'horn') this.blow({ src, env, pitch, base, loud, at, peak: near?.peak ?? 1, also });
+    else if (inst === 'piano') {
+      const tone = ctx.createBiquadFilter(); // struck softly, it is darker
+      tone.type = 'lowpass';
+      tone.frequency.value = 1400 + 9000 * loud ** 1.5;
+      src.connect(tone).connect(env);
+    } else src.connect(env);
     env.gain.setValueAtTime(0, at);
-    env.gain.linearRampToValueAtTime(vel, at + (inst === 'horn' ? 0.018 : 0.004));
+    if (inst === 'horn') { // the tongue, and then the air
+      env.gain.linearRampToValueAtTime(vel, at + between(0.012, 0.026));
+      env.gain.setTargetAtTime(vel * between(0.74, 0.84), at + 0.04, 0.07);
+      env.gain.setTargetAtTime(vel * between(0.88, 1), at + 0.4, 0.35); // a long note grows
+    } else env.gain.linearRampToValueAtTime(vel, at + 0.004);
     if (near) src.start(at, near.skip);
     else src.start(at);
     const v = {
@@ -131,7 +158,7 @@ export class Sound {
         if (t <= at) { env.gain.cancelScheduledValues(0); env.gain.value = 0; }
         else { env.gain.cancelScheduledValues(t); env.gain.setTargetAtTime(0, t, fade / 3); }
         src.stop(t + fade * 3);
-        lfo?.stop(t + fade * 3);
+        for (const s of also) s.stop(t + fade * 3);
       },
     };
     src.onended = () => { this.voices.delete(v); env.disconnect(); };
@@ -139,10 +166,52 @@ export class Sound {
     return v;
   }
 
+  /**
+   * What makes it a trumpet that somebody blows: from `src` to `env`, a little too much
+   * for the horn to bear, which is the grit; brighter as it gets louder; and some air.
+   */
+  blow({ src, env, pitch, base, loud, at, peak, also }) {
+    const { ctx } = this;
+    const node = (type, values) => { const n = ctx[`create${type}`](); for (const k in values) n[k].value = values[k]; return n; };
+    const run = (n, ...when) => { n.start(...when); also.push(n); return n; };
+    const looped = (buffer) => { const n = ctx.createBufferSource(); n.buffer = buffer; n.loop = true; return n; };
+
+    // Reach up into the note, from nearer or further, and shake it once it has been held.
+    const tune = base * 2 ** (between(-5, 5) / 1200);
+    pitch.setValueAtTime(tune * (1 - between(0.006, 0.03)), at);
+    pitch.exponentialRampToValueAtTime(tune, at + between(0.035, 0.085));
+    const shake = node('Oscillator', { frequency: between(4.7, 5.6) }), depth = node('Gain', { gain: 0 }), late = between(0.28, 0.5);
+    depth.gain.setValueAtTime(0, at + late);
+    depth.gain.linearRampToValueAtTime(tune * between(0.004, 0.0075), at + late + between(0.35, 0.7));
+    shake.connect(depth).connect(pitch);
+    run(shake, at);
+
+    const drive = node('Gain', { gain: (0.45 + 0.6 * loud) / peak / 2 }), grit = ctx.createWaveShaper(), back = node('Gain', { gain: peak * (1.18 - 0.28 * loud) });
+    grit.curve = this.grit;
+    grit.oversample = '2x';
+    const rough = node('Gain', { gain: 1 }), much = node('Gain', { gain: 0.1 + 0.3 * loud ** 1.5 });
+    run(looped(this.rasp), at, Math.random() * 2).connect(much).connect(rough.gain);
+    const tone = ctx.createBiquadFilter(), open = 2000 + 8000 * loud ** 1.4;
+    tone.type = 'lowpass';
+    tone.Q.value = 0.5;
+    tone.frequency.setValueAtTime(open * 0.6, at);
+    tone.frequency.linearRampToValueAtTime(open * 1.5, at + 0.035);
+    tone.frequency.setTargetAtTime(open, at + 0.05, 0.09);
+    src.connect(drive).connect(rough).connect(grit).connect(back).connect(tone).connect(env);
+
+    const air = node('BiquadFilter', { frequency: between(2300, 3100), Q: 0.6 }), breath = node('Gain', { gain: 0 });
+    air.type = 'bandpass';
+    breath.gain.setValueAtTime(peak * 0.12, at); // a puff, as it begins
+    breath.gain.setTargetAtTime(peak * (0.024 - 0.01 * loud), at + 0.02, 0.04);
+    run(looped(this.noise), at, Math.random()).connect(air).connect(breath).connect(env);
+  }
+
   play(e, at, seconds) {
-    if (e.inst === 'drums') return this.drum(e.hit, e.vel, at);
+    at += Math.random() * (e.inst === 'drums' ? 0.004 : 0.011); // nobody is a clock
+    const vel = e.vel * between(0.92, 1.08);
+    if (e.inst === 'drums') return this.drum(e.hit, vel, at);
     e.midis.forEach((m, i) => {
-      const v = this.voice(e.inst, m, e.vel * (e.midis.length > 1 ? 0.5 : 0.85), at + i * 0.004, e.tag);
+      const v = this.voice(e.inst, m, vel * (e.midis.length > 1 ? 0.5 : 0.85), at + i * between(0.002, 0.007), e.tag);
       v.stop(at + seconds);
     });
   }
@@ -242,11 +311,23 @@ export class Sound {
   }
 }
 
-/** Seconds of silence an mp3 starts with; played, it would be felt as lag. */
-function leadIn(buffer) {
+const between = (a, b) => a + Math.random() * (b - a);
+
+/** Soft up to a point, and then pressed flat, on one side sooner than on the other. */
+function gritCurve() {
+  const curve = new Float32Array(2049);
+  for (let i = 0; i < curve.length; i++) {
+    const x = (i / 1024 - 1) * 2; // it may come in louder than 1
+    curve[i] = x > 0 ? Math.tanh(1.5 * x) / 1.5 : Math.tanh(1.05 * x) / 1.05;
+  }
+  return curve;
+}
+
+/** How loud a sample gets, and the seconds of silence it starts with; played, they would be felt as lag. */
+function measure(buffer) {
   const d = buffer.getChannelData(0);
   let peak = 0;
   for (let i = 0; i < Math.min(d.length, buffer.sampleRate); i++) peak = Math.max(peak, Math.abs(d[i]));
-  for (let i = 0; i < d.length; i++) if (Math.abs(d[i]) > peak * 0.03) return Math.max(0, i / buffer.sampleRate - 0.002);
-  return 0;
+  for (let i = 0; i < d.length; i++) if (Math.abs(d[i]) > peak * 0.03) return { peak, skip: Math.max(0, i / buffer.sampleRate - 0.002) };
+  return { peak: 1, skip: 0 };
 }
