@@ -168,12 +168,6 @@ export class Window {
       g.fillStyle = ink;
       STARS.forEach(([u, v], i) => { g.globalAlpha = alpha * (0.55 + 0.4 * Math.sin((calm ? 0 : now) * 1.3 + i * 2)); dot(P(u, v), w / 130 + (i % 2) * 0.5); });
       g.globalAlpha = dim;
-    } else if (look === 'light') {
-      for (const [from, v, s, speed] of [[0.1, -0.46, 1, 0.03], [0.8, -0.4, 0.75, 0.022]]) { // the window is 1 wide, and speed is for a second
-        const u = ((from + (calm ? 0 : now) * speed + 0.3) % 1.7) - 0.3;
-        const cloud = through([[-0.15, 0.004], [-0.17, -0.02], [-0.12, -0.037], [-0.07, -0.042], [-0.05, -0.07], [0, -0.08], [0.05, -0.065], [0.07, -0.042], [0.13, -0.04], [0.17, -0.018], [0.14, 0.004], [0, 0.006]].map(([x, y]) => P(u + x * s, v + y * s)), true);
-        crayon.draw([...cloud, cloud[0], cloud[1]], thin);
-      }
     }
     for (const [u0, u1, top] of this.across.houses) {
       shape(box(u0, top, u1, 0.6));

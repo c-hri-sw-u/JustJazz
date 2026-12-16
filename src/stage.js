@@ -16,13 +16,13 @@ const PAPERS = {
     paper: '#eaece3', ink: '#1f5147', card: '#f7f6ee', ivory: '#f7f6ee', solid: '#1f5147', lit: '#f7d56b', onColour: '#1f5147',
     horn: '#f7d56b', bass: '#ef9a76', piano: '#86c1c6', drums: '#f2b5b0', wood: '#d9a088', shadow: '#c9cfc1',
     // What flies out of them, and their colour on the keys:
-    flying: { horn: '#f2cb62', bass: '#f2aa8d', piano: '#92c9ca', drums: '#f1b7b5' }, brush: '#d8683f',
+    flying: { horn: '#f2cb62', bass: '#f2aa8d', piano: '#92c9ca', drums: '#f1b7b5' }, brush: '#d8683f', heart: '#e56b92',
     keys: { horn: '#f7d56b', bass: '#ef9a76', piano: '#86c1c6', drums: '#f2b5b0' },
   },
   dark: {
     paper: '#121b19', ink: '#ece6d3', card: '#1e2d2a', ivory: '#ece6d3', solid: '#0f1a18', lit: '#f0bf48', onColour: '#14211f',
     horn: '#ab7c1c', bass: '#a24f35', piano: '#2c6a72', drums: '#9b555d', wood: '#704638', shadow: '#2a3b35',
-    flying: { horn: '#f5dd9c', bass: '#f5bda4', piano: '#aedddd', drums: '#f3cacb' }, brush: '#ee8a5f',
+    flying: { horn: '#f5dd9c', bass: '#f5bda4', piano: '#aedddd', drums: '#f3cacb' }, brush: '#ee8a5f', heart: '#f27ba0',
     keys: { horn: '#f0bf48', bass: '#ee8a5f', piano: '#74c3c6', drums: '#eb9ea1' },
   },
 };
@@ -163,7 +163,7 @@ export class Stage {
     Object.assign(C, PAPERS[name]);
     Object.assign(COLOUR, C.keys);
     this.crayon.ink = C.ink;
-    for (const b of this.bits) if (b.inst) b.colour = C.flying[b.inst];
+    for (const b of this.bits) if (b.inst) b.colour = C.flying[b.inst]; else if (b.kind === 'heart') b.colour = C.heart;
   }
 
   /** `now` and `seconds` are in the clock the frames use. */
@@ -216,13 +216,13 @@ export class Stage {
     return Object.keys(PLACES)[Math.floor(sx / SLOT)] ?? null;
   }
 
-  /** Something thrown to the band, from anywhere in the room: hands, and hearts in the same colours. */
+  /** Something thrown to the band, from anywhere in the room: hands, and hearts of a pink that is nobody's: not a hand's, nor the drums'. */
   toss() {
     const kind = Math.random() < 0.5 ? 'heart' : 'hands';
     const skin = SKINS[Math.floor(Math.random() * SKINS.length)];
     this.bits.push({
       x: Math.random() * W, y: FLOOR + 100, kind, life: 1, turn: Math.random() - 0.5,
-      vx: (Math.random() - 0.5) * 120, vy: -170 - Math.random() * 190, size: (24 + Math.random() * 20) * (kind === 'hands' ? 1.7 : 1), skin, colour: skin[0],
+      vx: (Math.random() - 0.5) * 120, vy: -170 - Math.random() * 190, size: (24 + Math.random() * 20) * (kind === 'hands' ? 1.7 : 1), skin, colour: kind === 'heart' ? C.heart : skin[0],
     });
     if (this.bits.length > 80) this.bits.shift();
   }
