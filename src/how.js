@@ -35,16 +35,20 @@ export function chart(next) {
   tune = next;
   let bar = 0;
   $('map').style.setProperty('--bars', tune.rows[0].bars);
+  $('map').style.setProperty('--meter', tune.bar);
   $('map').innerHTML = tune.rows.map((r) => `<span class="part">${r.letter}</span>${Array.from({ length: r.bars }, () => {
-    const names = [tune.at(bar * 4), tune.at(bar * 4 + 2)].map((c) => spell(c.chord.symbol));
+    const names = [tune.at(bar * tune.bar), tune.at(bar * tune.bar + 2)].map((c) => spell(c.chord.symbol));
     bar++;
     return `<i>${names[0] === names[1] ? `<span>${names[0]}</span>` : names.map((n) => `<span>${n}</span>`).join('')}</i>`;
   }).join('')}`).join('');
   $('map').classList.toggle('long', tune.rows[0].bars > 4);
   cells = [...$('map').querySelectorAll('i')];
-  $('parts').hidden = tune.rows[0].letter !== 'A'; // a blues only counts its lines
+  const some = ['', 'one', 'two', 'three', 'four', 'five', 'six'];
+  $('row').textContent = tune.rows[0].letter === 'A' ? 'A letter is a part' : 'A number is a line'; // a blues only counts them
+  $('beats').textContent = some[tune.bar];
+  $('rounds').textContent = tune.times === 2 ? 'twice' : `${some[tune.times]} times`;
   $('tune').textContent = tune.title;
-  $('about').textContent = tune.about;
+  for (const part of ['about', 'listen', 'join', 'shape']) $(part).textContent = tune[part];
 }
 
 // A few of the keys at the bottom of the page, which do what those do.
@@ -67,12 +71,12 @@ export function follow(beat, chord, waiting) {
   if (now === shown) return;
   shown = now;
   cells.forEach((c, i) => {
-    c.classList.toggle('on', i === Math.floor(at / 4));
-    c.style.setProperty('--beat', (at % 4) + 1);
+    c.classList.toggle('on', i === Math.floor(at / tune.bar));
+    c.style.setProperty('--beat', (at % tune.bar) + 1);
   });
   $('playing').textContent = trial ? 'The first tune will be' : 'The band is playing';
   $('where').innerHTML = at < 0 ? waiting
-    : `Bar ${Math.floor(at / 4) + 1} of ${cells.length}. Count along: ${[1, 2, 3, 4].map((n) => `<b class="${n === (at % 4) + 1 ? 'on' : ''}">${n}</b>`).join(' ')}`;
+    : `Bar ${Math.floor(at / tune.bar) + 1} of ${cells.length}. Count along: ${Array.from({ length: tune.bar }, (_, i) => i + 1).map((n) => `<b class="${n === (at % tune.bar) + 1 ? 'on' : ''}">${n}</b>`).join(' ')}`;
   [...$('few').children].forEach((key, i) => {
     const midi = noteAt(chord, FEW[i]);
     key.className = isChordTone(chord, midi) ? 'solid' : '';
@@ -112,12 +116,16 @@ turn(turned);
 /** Keep the pictures of the open page moving. */
 export function show(seconds, dt) { clock = seconds; if ($('how').open) paint(pageOf(turned), seconds, dt); }
 
-/** Who chooses the answers is told as it is: `data-model` says for which of the two a text is. */
-export function open(withModel) {
+/** Opens where it was left, or at `place`, the id of something in it.
+ * Who chooses the answers is told as it is: `data-model` says for which of the two a text is. */
+export function open(withModel, place) {
   for (const el of document.querySelectorAll('#how [data-model]')) el.hidden = (el.dataset.model === 'yes') !== withModel;
   $('how').showModal();
   $('how').focus(); // the window, not its close button
   $('pages').scrollTop = 0;
+  if (!place) return;
+  turn(tabs.find((t) => pageOf(t).contains($(place))));
+  $('pages').scrollTop = $(place).getBoundingClientRect().top - $('pages').getBoundingClientRect().top - 14;
 }
 $('how').addEventListener('click', (e) => { if (e.target === $('how')) $('how').close(); }); // beside the window
 $('close').onclick = () => $('how').close();

@@ -25,7 +25,7 @@ There is nothing to install beyond Node and Python 3, which serves the page.
 - The book at the top left has five pages: a welcome, the keys, what is on the screen, how the band answers, and a little jazz, with a map of the tune that follows the music. The left and right arrows turn them.
 - The button at the top right changes the paper: light, dark, or auto, which follows your system. The browser remembers that, and the volume. It does not remember muting, so there is always a band when you come back.
 - Space mutes the sound and brings it back; the up and down arrows change the volume. The speaker at the top right shows both, and has a slider when you point at it.
-- The band plays a set: a swing tune, a blues, a ballad and a bossa nova, shuffled, each time in another key, at another speed, and with another way in and out. The name at the top left says which it is; the line under it has a piece for the introduction, one for each time round the chords, and one for the ending. Then the room claps, and the next one starts. Add `?tune=blues` (or `rhythm`, `ballad`, `bossa`) to the address to begin with that one.
+- The band plays a set: seven kinds of tune, shuffled: swing, a blues, a ballad, a bossa nova, a modal tune, funk and a jazz waltz, each time in another key, at another speed, and with another way in and out. The name at the top left says which it is; the line under it has a piece for the introduction, one for each time round the chords, and one for the ending. Then the room claps, and the next one starts. Add `?tune=blues` (or `rhythm`, `ballad`, `bossa`, `modal`, `funk`, `waltz`) to the address to begin with that one, or `?only=funk` to hear nothing else; `?only=funk,blues` keeps to those two. The cards on the manual's Jazz page do the same, and write it into the address. Each kind has three sets of chords, so when it comes round again the key and the chords are different.
 - Press Enter, or click *Applaud* at the bottom left, to applaud, and the whole room claps with you. The band hears it and plays up.
 - Stop, and the band answers. Stay quiet, and it plays by itself, with a solo for everyone.
 
@@ -60,6 +60,7 @@ The bass and the drums are hard to play alone, so there a key held down goes on 
 | `tools/icon.html` | Draws the page’s icon, with the same crayon as the band |
 | `worker/` | The same as `serve.py` does for the model, for the page on the web, with limits |
 | `src/how.js`, `src/guide.js` | The book that explains it all, and its pictures, drawn by the same code as the page |
+| `src/cards.js` | The cards in it: which kinds of tune you have heard, and which to play |
 | `src/captions.js` | The words under the name of the tune: what the band makes of your notes, and what musicians call it |
 | `src/talk.js` | The line under the band: what the visitor played, and what the band made of it |
 | `src/main.js` | The clock and the keyboard, and what connects the rest |

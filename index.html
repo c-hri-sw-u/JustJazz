@@ -134,6 +134,15 @@
   #now { position: fixed; top: 72px; left: 26px; opacity: 0; transition: opacity .5s; pointer-events: none; }
   :root[data-playing] #now { opacity: 1; }
   #now b { display: block; font: 600 20px/1.3 ui-rounded, system-ui, sans-serif; }
+  /* The name of the tune leads to what the manual says about it. */
+  #what { display: flex; align-items: center; gap: 7px; width: fit-content; margin: -5px -8px; padding: 5px 8px; border-radius: 8px; }
+  .ask { visibility: hidden; }
+  :root[data-playing] .ask { visibility: visible; pointer-events: auto; }
+  .ask svg { flex: none; width: 21px; height: 21px; fill: var(--horn); stroke: var(--ink); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; transition: opacity .15s, rotate .2s; }
+  .ask .mark { fill: none; stroke-width: 2; }
+  @media (hover: hover) { .ask:not(:hover, :focus-visible) svg { opacity: 0; rotate: -25deg; } }
+  #who { position: fixed; border-radius: 40%; } /* over the angel, wherever she is drawn */
+  #who svg { position: absolute; right: 0; top: 0; }
   #now p { margin: 0; font-size: 13px; }
   /* And what is going on: the count before it starts, then what the band does with your notes. */
   #now #say { max-width: 250px; margin-top: 10px; font-size: 15px; font-weight: 500; line-height: 1.4; text-wrap: pretty; animation: told .35s ease-out; }
@@ -202,6 +211,18 @@
   #how .pieces canvas { height: 104px; max-width: 250px; margin-bottom: 4px; }
   #how .angels { display: grid; grid-template-columns: 130px 130px 1fr; gap: 20px; align-items: center; }
   .angels canvas { height: 124px; } .angels figcaption { text-align: center; font-size: 14px; }
+  /* The corner at the top left as it is there, and beside each line of it what it is. */
+  #how .corner { position: relative; grid-template-columns: 1fr; gap: 0; margin-top: 14px; }
+  .corner::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 270px; border: 1.2px solid color-mix(in srgb, var(--ink) 35%, transparent); border-radius: var(--wobble); background: var(--paper); }
+  .corner > div { position: relative; display: grid; grid-template-columns: 270px 1fr; gap: 0 44px; align-items: center; padding: 9px 0; }
+  .corner > div:first-child { padding-top: 16px; } .corner > div:last-child { padding-bottom: 16px; }
+  .corner > div::after { content: ""; position: absolute; left: 276px; width: 30px; top: 50%; border-top: 2px dotted color-mix(in srgb, var(--ink) 60%, transparent); }
+  #how .corner dt { padding: 0 22px; font-weight: 400; } .corner dt b { font: 600 20px/1.3 ui-rounded, system-ui, sans-serif; } .corner small { display: block; font-size: 13px; line-height: 1.4; } .corner dd b { font-weight: 600; } .corner .say { display: block; font-size: 15px; font-weight: 500; line-height: 1.4; text-wrap: balance; }
+  .corner .form { display: flex; gap: 4px; max-width: 190px; }
+  .corner .form i { flex: 4; height: 6px; border-radius: 4px 3px 5px 3px; background: linear-gradient(var(--ink) 0 0) left / 0 100% no-repeat, color-mix(in srgb, var(--ink) 20%, var(--paper)); }
+  .corner .form .end { flex: 1.5; } .corner .form i:has(~ .now) { background-size: 100% 100%, auto; } .corner .form .now { background-size: 60% 100%, auto; animation: along 9s linear infinite; }
+  @keyframes along { from { background-size: 0 100%, auto; } to { background-size: 100% 100%, auto; } }
+  @media (prefers-reduced-motion: reduce) { .corner .form .now { animation: none; } }
   #how .list { grid-template-columns: 1fr; gap: 10px; }
   .list > div { display: grid; grid-template-columns: 150px 1fr; align-items: baseline; }
   #how::backdrop { background: color-mix(in srgb, var(--paper) 62%, transparent); }
@@ -232,14 +253,34 @@
   #map:not(.long) { max-width: 480px; }
   #map .part { grid-column: 1; font-weight: 600; }
   #map i { display: flex; justify-content: space-around; align-items: center; min-width: 0; height: 36px; padding: 0 2px; border: 1.2px solid color-mix(in srgb, var(--ink) 40%, transparent); border-radius: 8px 6px 9px 7px; font: 500 12px/1 ui-rounded, system-ui, sans-serif; white-space: nowrap; }
-  #map i.on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); background: linear-gradient(color-mix(in srgb, var(--ink) 24%, transparent) 0 0) left / calc(25% * var(--beat)) 100% no-repeat; }
+  #map i.on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); background: linear-gradient(color-mix(in srgb, var(--ink) 24%, transparent) 0 0) left / calc(100% / var(--meter) * var(--beat)) 100% no-repeat; }
   #where b { display: inline-block; min-width: 1.5em; text-align: center; border-radius: 6px 5px 7px 5px; font-weight: 500; opacity: .5; }
   #where b.on { background: var(--ink); color: var(--card); opacity: 1; }
   #where { font-size: 14px; font-variant-numeric: tabular-nums; }
   #how dl { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 20px 32px; }
   #how dd { margin: 0; }
+  #how dd, #how li { text-wrap: pretty; } #tune { white-space: nowrap; }
+  /* The kinds of tune: grey until heard, and with a tick when picked. */
+  #kinds { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin: 14px 0 10px; }
+  #kinds button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 10px 2px 9px; border: 1.2px solid color-mix(in srgb, var(--ink) 35%, transparent); border-radius: var(--wobble); font: 500 12.5px/1.25 ui-rounded, system-ui, sans-serif; text-align: center; }
+  #kinds svg { width: 48px; height: 48px; fill: none; stroke: var(--ink); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; overflow: visible; transition: rotate .2s, filter 1s, opacity 1s; }
+  #kinds .horn { fill: var(--horn-note); } #kinds .bass { fill: var(--bass-note); } #kinds .piano { fill: var(--piano-note); } #kinds .drums { fill: var(--drums-note); } #kinds .skin { fill: var(--home); }
+  #kinds button:not(.heard) svg { filter: grayscale(1); opacity: .42; }
+  #kinds button:hover { border-color: var(--ink); } #kinds button:hover svg { rotate: -5deg; }
+  #kinds [aria-pressed="true"] { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); background: color-mix(in srgb, var(--horn-note) 22%, transparent); }
+  #kinds [aria-pressed="true"]::after { content: ""; position: absolute; top: -8px; right: -6px; width: 22px; height: 22px; border: 1.5px solid var(--ink); border-radius: 50% 46% 52% 48%; background: var(--horn-note) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2314211f' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.500 10.500q2 1.500 3.200 3.700 2-5 5.800-8.200'/%3E%3C/svg%3E") center / 100%; }
+  #how .only { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; max-width: none; min-height: 26px; font-size: 14px; }
+  #all { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+  #all svg { width: 20px; height: 20px; fill: var(--horn); stroke: var(--ink); stroke-width: 1.8; stroke-linejoin: round; } #all:hover span { text-decoration: underline; text-underline-offset: 3px; }
+  #how .hints { margin-top: 14px; }
+  #how .reading { margin-top: 22px; }
+  /* The words, each with a drawing to its left, in the colour of whoever it is about. */
+  .words > div { position: relative; padding-left: 56px; }
+  .words svg { position: absolute; left: 0; top: 1px; width: 40px; height: 40px; overflow: visible; fill: none; stroke: var(--ink); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .words .horn, .words .hands { fill: var(--horn-note); } .words .bass { fill: var(--bass-note); } .words .piano { fill: var(--piano-note); } .words .drums { fill: var(--drums-note); }
+  .words .skin { fill: var(--home); } .words .dark { fill: var(--ink); stroke: none; } .words .line { fill: none; }
   .try { display: block; margin-top: 2px; opacity: .72; }
-  @media (max-width: 600px) { #pages { padding: 10px 20px 28px; } #credits { padding: 10px 20px 14px; font-size: 13px; gap: 8px 12px; white-space: nowrap; } #credits i { display: none; } #how header { padding: 16px 12px 8px 20px; } #tabs { gap: 16px; } #tabs button { font-size: 15px; } #how .band { height: 150px; } #how .angels { grid-template-columns: 1fr 1fr; } #map.long { grid-template-columns: 22px repeat(4, 1fr); } #map i { flex-direction: column; height: 42px; } #map.long .part { grid-row: span 2; align-self: start; margin-top: 6px; } .angels > div { grid-column: 1 / -1; } #how ol, #how dl { grid-template-columns: 1fr; gap: 16px; } #answers { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 600px) { .corner::before { width: 47%; } .corner > div { grid-template-columns: 47% 1fr; gap: 0 22px; } .corner > div::after { left: calc(47% + 4px); width: 13px; } #how .corner dt { padding: 0 12px; } #how .corner dt b { font-size: 18px; } .corner dd { font-size: 14px; line-height: 1.4; } #kinds { grid-template-columns: repeat(4, 1fr); } #pages { padding: 10px 20px 28px; } #credits { padding: 10px 20px 14px; font-size: 13px; gap: 8px 12px; white-space: nowrap; } #credits i { display: none; } #how header { padding: 16px 12px 8px 20px; } #tabs { gap: 16px; } #tabs button { font-size: 15px; } #how .band { height: 150px; } #how .angels { grid-template-columns: 1fr 1fr; } #map.long { grid-template-columns: 22px repeat(4, 1fr); } #map i { flex-direction: column; height: 42px; } #map.long .part { grid-row: span 2; align-self: start; margin-top: 6px; } .angels > div { grid-column: 1 / -1; } #how ol, #how dl { grid-template-columns: 1fr; gap: 16px; } #answers { grid-template-columns: 1fr 1fr; } }
   button:focus-visible, #volume:focus-visible { outline: 2px solid var(--ink); }
   /* With little room the drawings say it alone. Their names stay for screen readers. */
   @media (pointer: coarse), (max-width: 600px) {
@@ -254,7 +295,8 @@
 </style>
 <canvas id="stage" aria-label="A trumpet, a bass, a piano and drums, playing"></canvas>
 <h1 class="unseen">JustJazz: play along with a live jazz band</h1>
-<div id="now"><b id="title"></b><div id="form" aria-hidden="true"></div><p id="phase"></p><div id="count" aria-hidden="true"></div><p id="say" role="status"></p></div>
+<div id="now"><button id="what" class="ask" aria-haspopup="dialog"><b id="title"></b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500q9.300.3 9.500 9.300-.2 9.500-9.500 9.700-9.300-.3-9.500-9.600.4-9 9.500-9.400z"/><path class="mark" d="M9 9.300q.3-2.900 3.200-2.900 2.900.2 2.900 2.800 0 1.600-1.700 2.600-1.400.8-1.300 2.300M12.100 17.300v.1"/></svg><span class="unseen">What is this?</span></button><div id="form" aria-hidden="true"></div><p id="phase"></p><div id="count" aria-hidden="true"></div><p id="say" role="status"></p></div>
+<button id="who" class="ask" aria-label="Who is the angel?" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500q9.300.3 9.500 9.300-.2 9.500-9.500 9.700-9.300-.3-9.500-9.600.4-9 9.500-9.400z"/><path class="mark" d="M9 9.300q.3-2.900 3.200-2.900 2.900.2 2.900 2.800 0 1.600-1.700 2.600-1.400.8-1.300 2.300M12.100 17.300v.1"/></svg></button>
 <button id="help" aria-label="How it works" aria-haspopup="dialog"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M18 10.5q-6-4.5-14.5-3v19.5q8.5-1.5 14.5 3 6-4.5 14.5-3.2V7.3Q24 6 18 10.5z"/><path class="mark" d="M18 10.5v19.2M7.5 12.8q3.5-.3 6.5 1.2M7.5 17.8q3.5-.3 6.5 1.2M22 14q3-1.5 6.5-1.3M22 19q3-1.5 6.5-1.3"/></svg><span aria-hidden="true">How it works</span></button>
 <dialog id="how" aria-label="How it works" tabindex="-1">
   <header><div id="tabs" role="tablist" aria-label="Pages"><button role="tab" id="tab-welcome" aria-controls="page-welcome">Welcome</button><button role="tab" id="tab-playing" aria-controls="page-playing">Keys</button><button role="tab" id="tab-screen" aria-controls="page-screen">Screen</button><button role="tab" id="tab-players" aria-controls="page-players">Band</button><button role="tab" id="tab-jazz" aria-controls="page-jazz">Jazz</button></div><button id="close" aria-label="Close"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 9.5q7 6.5 14 13.5M22.8 9q-7 6.5-13.5 14"/></svg></button></header>
@@ -315,7 +357,7 @@
       <div><canvas data-piece="halo"></canvas><dt>A halo</dt><dd>The angel chose this answer. Here she is:</dd></div>
     </dl>
 
-    <h3>The angel</h3>
+    <h3 id="the-angel">The angel</h3>
     <div class="angels">
       <figure><canvas data-angel="0" aria-hidden="true"></canvas><figcaption>Listening</figcaption></figure>
       <figure><canvas data-angel="1" aria-hidden="true"></canvas><figcaption>Thinking</figcaption></figure>
@@ -327,7 +369,12 @@
     </div>
 
     <h3>The words at the top left</h3>
-    <p>The name of the tune, how far along it is, and what the band is doing with your notes at this moment.</p>
+    <dl class="corner">
+      <div><dt><b>Blues in F</b></dt><dd><b>The tune</b>, and the key it is in. Press it to read more about it.</dd></div>
+      <div><dt><span class="form" aria-label="A line in pieces, filled up to the third"><i class="end"></i><i></i><i class="now"></i><i></i><i></i><i></i><i></i><i class="end"></i></span></dt><dd><b>How far along it is.</b> A piece for each time round the chords, and a short one for the beginning and the end.</dd></div>
+      <div><dt><small>Slow swing · 2 of 6 times round</small></dt><dd><b>The style</b>, and which time round this is.</dd></div>
+      <div><dt><span class="say">The piano adds a few notes to your line.</span></dt><dd><b>What the band is doing</b> with your notes at this moment.</dd></div>
+    </dl>
     <button class="next"><svg viewBox="0 0 26 26" aria-hidden="true"><path d="M7 4.5C12 7 17 10 21.5 13.2 17 16.5 12 19.5 7.5 21.8 6.8 16 6.7 10 7 4.5Z"/></svg><span>Next: how the band thinks</span></button>
   </section>
   <section role="tabpanel" id="page-players" aria-labelledby="tab-players">
@@ -345,26 +392,41 @@
   </section>
   <section role="tabpanel" id="page-jazz" aria-labelledby="tab-jazz">
     <h2>A little jazz</h2>
-    <p class="lead">A few things to listen for, here and anywhere else.</p>
+    <p class="lead">What you are hearing now, how they all keep together, and some words for it.</p>
+    <h3 id="kinds-title">Seven kinds of tune</h3>
+    <p>The ones you have heard are in colour. Pick one or more, and the band plays nothing else. The address of the page keeps your choice.</p>
+    <div id="kinds" role="group" aria-labelledby="kinds-title"></div>
+    <p class="only"><span id="only" role="status"></span> <button id="all" hidden><svg viewBox="0 0 26 26" aria-hidden="true"><path d="M7 4.5C12 7 17 10 21.5 13.2 17 16.5 12 19.5 7.5 21.8 6.8 16 6.700 10 7 4.500Z"/></svg><span>Play them all</span></button></p>
+
+    <h3><span id="playing">The band is playing</span>: <span id="tune"></span></h3>
+    <p id="about"></p>
+    <dl class="hints">
+      <div><dt>Listen for</dt><dd id="listen"></dd></div>
+      <div><dt>To join in</dt><dd id="join"></dd></div>
+    </dl>
+
     <h3>The map everybody shares</h3>
-    <p>How can people who never rehearsed play together? They all know the same map. It is a row of chords, and they go round and round it, making up something new on top every time.</p>
-    <p><b>Each box is one bar:</b> four beats, with the name of its chord, or of two. Read them like a page, and after the last box, start again at the first. Once round is called a chorus. <span id="parts">The letters in front are the parts of the tune, like the verse and the refrain of a song.</span></p>
-    <p><span id="playing">The band is playing</span>: <b id="tune"></b></p>
+    <p>How can people who never rehearsed play together? They all know the same row of chords. They go round it again and again, and make up something new on top every time. This is the one they are on:</p>
     <div id="map" aria-hidden="true"></div>
     <p id="where"></p>
-    <p id="about"></p>
+    <ol class="reading">
+      <li><b>A box is a bar</b>That is <span id="beats"></span> beats. The name in it is the chord: the notes that fit just then. Your lit keys are those notes.</li>
+      <li><b id="row"></b><span id="shape"></span></li>
+      <li><b>Once round is a chorus</b>After the last box they start again at the first. They go round this one <span id="rounds"></span>, and then comes the end.</li>
+    </ol>
 
     <h3>Words to try out</h3>
-    <dl>
-      <div><dt>Swing</dt><dd>Two notes in a beat are not even: the first is longer. A bossa nova is the one tune here without it. <span class="try">Listen to the cymbal.</span></dd></div>
-      <div><dt>Solo</dt><dd>One player makes up a melody, and the others hold it up. <span class="try">Stop for a while, and everyone gets a turn.</span></dd></div>
-      <div><dt>Trading</dt><dd>Taking turns, a line each, like a conversation. <span class="try">Play something short, let the band answer, and go again.</span></dd></div>
-      <div><dt>Walking bass</dt><dd>One note to every beat, strolling from chord to chord. <span class="try">Sit at the bass and hold a key down. Then try another, higher or lower.</span></dd></div>
-      <div><dt>Applause</dt><dd>At a jazz concert you clap in the middle of a tune, when a solo was good. <span class="try"><span class="desk">Press Enter.</span><span class="touch">Tap Applaud at the bottom.</span> The room claps with you, and the band plays up.</span></dd></div>
-      <div><dt>Keeping time</dt><dd>What a drummer does most of the evening: the cymbal, and a little of everything else. <span class="try">Sit at the drums. Hold the ride, the snare and the kick together.</span></dd></div>
-      <div><dt>Comping</dt><dd>Short chords that keep a soloist company. <span class="try">Sit at the piano and press three keys at once.</span></dd></div>
-      <div><dt>Tag</dt><dd>The last few chords once more, to say that this is the end. <span class="try">Watch the line at the top left reach its last part.</span></dd></div>
-      <div><dt>Reharmonizing</dt><dd>Changing the chord under a note, so that the note sounds meant. <span class="try desk">Hold Shift, and keep one note down.</span></dd></div>
+    <dl class="words">
+      <div><svg viewBox="0 0 40 40" aria-hidden="true"><path class="line" d="M19.500 22q.6 8 .2 15M13.500 37.300q6-.5 12.500 0"/><g transform="rotate(13 20 20)"><path class="drums" d="M2.500 20q7-3.700 17.500-3.700t17.500 3.700q-7.500 3.600-17.500 3.600t-17.500-3.600z"/><path class="drums" d="M15.300 18.600q.5-4 4.700-4t4.700 4q-4.700 1.500-9.400 0z"/></g><path class="line" d="M37.500 3.500L27.800 16.500M9 8.500q-.5-2.500.8-4.500M15.500 8.500q.3-2.500 1.800-4"/></svg><dt>Swing</dt><dd>Two notes in a beat are not even: the first is longer. The bossa nova and the funk tune go without it. <span class="try">Listen to the cymbal.</span></dd></div>
+      <div><svg viewBox="0 0 40 40" aria-hidden="true"><path class="line" d="M16.300 29q.5-10 .2-20.500 7 .8 11.500 5.500"/><ellipse class="horn" cx="11.800" cy="29.800" rx="5" ry="4" transform="rotate(-14 11.800 29.800)"/><path class="line" d="M31 21.500l4-1.500M30.500 27l4.500 1.500M5 14.500l3 2.800"/></svg><dt>Solo</dt><dd>One player makes up a melody, and the others hold it up. <span class="try">Stop for a while, and everyone gets a turn.</span></dd></div>
+      <div><svg viewBox="0 0 40 40" aria-hidden="true"><path class="horn" d="M4.500 6q8-1.800 18 .2 1.800 5 .2 10.300-5.500 1-9.500.8l-4.700 4.700.4-5q-2.800-.2-4.600-.8-1.200-5.500.2-10.200z"/><path class="piano" d="M17.500 20.500q9-1.600 18 .2 1.600 5 .2 9.800-2 .8-4.200.8l.4 5-5.200-4.800q-5 .2-9-.8-1.600-5-.2-10.200z"/></svg><dt>Trading</dt><dd>Taking turns, a line each, like a conversation. <span class="try">Play something short, let the band answer, and go again.</span></dd></div>
+      <div><svg viewBox="0 0 40 40" aria-hidden="true"><g transform="translate(11 26) rotate(14)"><path class="bass" d="M-4.200-10.500q4.200-3 8.200.300 2 4.500-.2 9.700-3.800 1-7 0-2.500-5-1-10zM-3 2.300q3 .8 6 0 .9 3.600-.4 5.900-2.700 1.600-5.200 0-1.200-2.800-.4-5.900z"/></g><g transform="translate(28.500 14.500) rotate(14)"><path class="bass" d="M-4.200-10.500q4.200-3 8.200.300 2 4.500-.2 9.700-3.800 1-7 0-2.500-5-1-10zM-3 2.300q3 .8 6 0 .9 3.600-.4 5.900-2.700 1.600-5.200 0-1.200-2.800-.4-5.900z"/></g></svg><dt>Walking bass</dt><dd>One note to every beat, strolling from chord to chord. <span class="try">Sit at the bass and hold a key down. Then try another, higher or lower.</span></dd></div>
+      <div><svg viewBox="0 0 40 40" aria-hidden="true"><path class="line" d="M33.500 13q-5-9-14.500-8.700Q5.500 5.500 4.300 19M6.500 27q5 9 14.500 8.700Q34.500 34.500 35.700 21M34.600 5.300l-.7 8-7.400-1.500M5.400 34.700l.7-8 7.400 1.500"/><g transform="translate(2.200 2)"><path class="line" d="M13.300 24.500q.3-6 .1-11.500 6-.6 11.800-2.300.3 6 0 11.500"/><ellipse class="bass" cx="10.800" cy="25" rx="3.300" ry="2.700" transform="rotate(-14 10.800 25)"/><ellipse class="bass" cx="22.700" cy="22.800" rx="3.300" ry="2.700" transform="rotate(-14 22.700 22.800)"/></g></svg><dt>Riff</dt><dd>One short line, over and over, that everything else leans on. <span class="try">Wait for the funk tune, and listen to the bass.</span></dd></div>
+      <div><svg viewBox="0 0 40 40" aria-hidden="true"><g class="hands" transform="translate(1.500 4) scale(1.080)"><g><g transform="translate(12.5 3.5) rotate(-8)"><path d="M4 20.5C2.6 17 2 13 2.2 8.800q.2-2 1.8-1.9 1.6.2 1.7 2.100l.3 1.5.2-5.500q.2-2 1.9-2 1.7.1 1.8 2.100l.1 4.6.6-4.900q.3-1.9 1.9-1.7 1.6.3 1.5 2.200l-.3 5.400q2.6-3.2 4.2-2 1.2 1.1-.4 3.3-1.9 3-3.5 6.6-1.6 3.2-5.2 3.2-3.2 0-4.6-2.100z"/></g></g><g><g transform="translate(4 9) rotate(-22 9 12)"><path d="M4 20.5C2.6 17 2 13 2.2 8.800q.2-2 1.8-1.9 1.6.2 1.7 2.100l.3 1.5.2-5.500q.2-2 1.9-2 1.7.1 1.8 2.100l.1 4.6.6-4.900q.3-1.9 1.9-1.7 1.6.3 1.5 2.200l-.3 5.400q2.6-3.2 4.2-2 1.2 1.1-.4 3.3-1.9 3-3.5 6.6-1.6 3.2-5.2 3.2-3.2 0-4.6-2.100z"/></g></g><path class="line" d="M4.500 9.500L1.800 7.800M8.500 5L7.300 2M14 3.600L14.500 .6"/></g></svg><dt>Applause</dt><dd>At a jazz concert you clap in the middle of a tune, when a solo was good. <span class="try"><span class="desk">Press Enter.</span><span class="touch">Tap Applaud at the bottom.</span> The room claps with you, and the band plays up.</span></dd></div>
+      <div><svg viewBox="0 0 40 40" aria-hidden="true"><path class="drums" d="M5 20.500q0 6 .6 11.500Q12 36.500 20 36.200q8.500 0 14.300-4.200.8-5.500.7-11.500"/><path class="skin" d="M5 20.500q2-5 15-5.200 13 .3 15 5.200-2.500 5-15 5.200-13-.2-15-5.200z"/><path class="line" d="M31.500 3.500L19.500 19M6 5l9.500 13.500"/></svg><dt>Keeping time</dt><dd>What a drummer does most of the evening: the cymbal, and a little of everything else. <span class="try">Sit at the drums. Hold the ride, the snare and the kick together.</span></dd></div>
+      <div><svg viewBox="0 0 40 40" aria-hidden="true"><path class="skin" d="M3.500 9.500q16.500-1.200 33 0 .5 11 0 22.500-16.500 1-33 0-.5-11.500 0-22.500z"/><path class="piano" d="M3.500 9.500q3-.3 6.600-.4v23.300q-3.500-.1-6.600-.4-.5-11.500 0-22.500zM16.700 8.800h6.600v23.800h-6.600zM29.900 9.100q3.500.1 6.600.4.500 11 0 22.500-3.200.3-6.600.4z"/><path class="line" d="M10.100 9.100v23.300M29.900 9.100v23.300"/><path class="dark" d="M7.900 9h4.500v12.500H7.900zM14.500 9H19v12.500h-4.500zM27.700 9h4.500v12.500h-4.500z"/></svg><dt>Comping</dt><dd>Short chords that keep a soloist company. <span class="try">Sit at the piano and press three keys at once.</span></dd></div>
+      <div><svg viewBox="0 0 40 40" aria-hidden="true"><path class="line" d="M8.500 37q-.5-16 .2-33"/><path class="horn" d="M8.700 5.500q7-3 12.800-.5 6 2.500 12.800.2.500 8-.1 15.500-7 2.500-13-.2-5.800-2.200-12.700.6z"/><path class="dark" d="M15 3.900q4-.4 6.600 1.200.3 3.700.1 7.600-3.400-1.300-6.600-1zM8.700 13.300q3-1.300 6.400-1.600.2 3.800 0 7.500-3.600.5-6.400 1.900zM21.700 12.700q3.500 1.300 6.600 1.300.2 4 0 7.700-3.800-.1-6.700-1.200zM28.300 6.300q3 0 6-1.100.3 4 .2 7.700-3 1-6.200 1.100z"/></svg><dt>Tag</dt><dd>The last few chords once more, to say that this is the end. <span class="try">Watch the line at the top left reach its last part.</span></dd></div>
+      <div><svg viewBox="0 0 40 40" aria-hidden="true"><path class="drums" d="M3.500 13q0-8.500 8.500-9 4-.3 8 0v32q-5 .5-9 0-7-1-7.500-8-.4-7.500 0-15z"/><path class="piano" d="M20 4q5-.4 9 .2 7 1 7.300 8.300.4 8 0 15.500-.8 7.500-8.300 8-4 .3-8 0z"/><path class="line" d="M22.800 25.500q.3-8 .1-15.500 5 .8 7.500 5.500"/><ellipse class="skin" cx="18.500" cy="26.300" rx="5" ry="3.900" transform="rotate(-14 18.500 26.300)"/></svg><dt>Reharmonizing</dt><dd>Changing the chord under a note, so that the note sounds meant. <span class="try desk">Hold Shift, and keep one note down.</span></dd></div>
     </dl>
   </section>
   </div>

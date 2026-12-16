@@ -29,10 +29,11 @@ function phraseWords(phrase, band, chord) {
 
 function musicWords(band, beat) {
   const form = ((beat % band.tune.beats) + band.tune.beats) % band.tune.beats;
-  const bar = Math.floor(form / 4) + 1;
-  const place = bar % (band.tune.part / 4) === 0 ? 'the last bar of a section' : bar % (band.tune.part / 4) === 1 ? 'the start of a section' : 'inside a section';
+  const bar = Math.floor(form / band.bar) + 1;
+  const bars = band.tune.part / band.bar;
+  const place = bar % bars === 0 ? 'the last bar of a section' : bar % bars === 1 ? 'the start of a section' : 'inside a section';
   const energy = pick(band.energy, [[0.3, 'quiet'], [0.55, 'easygoing'], [0.8, 'lively'], [Infinity, 'very excited']]);
-  return `${band.tune.title} (${band.tune.style.toLowerCase()}); bar ${bar} of ${band.tune.beats / 4}, ${place}; ${band.tune.bpm} beats a minute; the band is ${energy}`;
+  return `${band.tune.title} (${band.tune.style.toLowerCase()}); bar ${bar} of ${band.tune.beats / band.bar}, ${place}; ${band.tune.bpm} beats a minute; the band is ${energy}`;
 }
 
 function exchangeWords(band) {
@@ -102,8 +103,8 @@ export function partSlip(band, beat) {
       'A small jazz band is playing by itself. A visitor who can join in is listening, or has it on in the background.',
       `The music now: ${musicWords(band, beat)}.`,
       `The solos so far, oldest first: ${band.parts.slice(-5).map(name).join(', then ') || 'none yet'}.`,
-      `The visitor last played ${Number.isFinite(band.lastOn) ? `${Math.max(1, Math.round((beat - band.lastOn) / 4))} bars ago` : 'nothing yet'}. How they play: ${habitWords(band)}.`,
+      `The visitor last played ${Number.isFinite(band.lastOn) ? `${Math.max(1, Math.round((beat - band.lastOn) / band.bar))} bars ago` : 'nothing yet'}. How they play: ${habitWords(band)}.`,
     ].join('\n'),
-    questions: partQuestions(ids, band.tune.part / 4),
+    questions: partQuestions(ids, band.tune.part / band.bar),
   };
 }

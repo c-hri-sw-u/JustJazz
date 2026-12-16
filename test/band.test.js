@@ -159,13 +159,13 @@ test('the introduction: four counted, then one more player at a time, then the t
   for (let seed = 0; seed < 20; seed++) {
     const b = new Band({ tune, rng: seeded(seed) });
     const from = b.begin();
-    const p = run(b, from, from + INTRO + 32);
+    const p = run(b, from, from + INTRO * 4 + 32);
     const first = (f) => p.find(f).beat - from;
     assert.deepEqual(p.filter((e) => e.beat < from + 3.9).map((e) => e.hit), ['click', 'click', 'click', 'click']);
     assert.equal(first((e) => e.inst === 'bass'), 4);
     assert.ok(first((e) => e.inst === 'piano') >= 8);
-    assert.ok(first((e) => e.tag === 'solo') >= INTRO);
-    assert.equal((from + INTRO) % tune.beats, 0);
+    assert.ok(first((e) => e.tag === 'solo') >= INTRO * 4);
+    assert.equal((from + INTRO * 4) % tune.beats, 0);
     assert.equal(b.soloNow, 'piano'); // the horn had its eight bars
   }
 });

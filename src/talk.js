@@ -34,7 +34,10 @@ const NOW = 0.91; // where on the page the present is
 const height = (midi) => Math.max(0, Math.min(1, (midi - LOW) / (HIGH - LOW)));
 
 export class Talk {
-  constructor() { this.clear(); }
+  constructor() {
+    this.bar = 4; // beats in one, of the tune they are playing
+    this.clear();
+  }
 
   clear(from = 0) {
     this.from = from; // no beats are marked before this one
@@ -146,6 +149,7 @@ export class Talk {
     // She stands at the left; in a low window the name of the tune is there, and no room for her.
     const size = behind || bare ? 0 : Math.max(52, Math.min(112, tall - 22, width * 0.2));
     const margin = Math.min(24, width * 0.03);
+    this.angel = size && { left: left + margin, top: top + tall - 12 - size, size }; // where she is, to be clicked
     const edge = left + (bare ? -FADE : behind ? 225 : margin + size * 1.05 + 6);
     // How strong a thing is, and whether it is still to be seen, which ends at `at`.
     const show = (at, much = 1) => { g.globalAlpha = Math.max(0, much) * (behind ? 0.75 : 1); return at > edge - 30 && much > 0.01; };
@@ -157,7 +161,7 @@ export class Talk {
     for (let b = Math.max(Math.ceil(this.from), Math.ceil(beat - (here - edge) / per)); b <= beat; b++) {
       if (!show(x(b))) continue;
       crayon.count = 100 + (b & 63);
-      const up = b % 4 ? 3 : 7;
+      const up = b % this.bar ? 3 : 7;
       g.globalAlpha *= 0.3;
       const at = x(b) + thick / 2;
       crayon.draw([[at, floor - up], [at, floor + up]], 2.6, ink);

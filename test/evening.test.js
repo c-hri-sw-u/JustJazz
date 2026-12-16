@@ -20,9 +20,10 @@ function run(band, from, to, act = () => {}) {
 }
 
 test('every tune, in every key it is called in, is well formed', () => {
-  for (const id of ids) for (const key of SONGS[id].keys) {
-    const t = arrange(id, { key });
-    assert.equal(t.rows.reduce((s, r) => s + r.bars, 0) * 4, t.beats);
+  for (const id of ids) for (const key of SONGS[id].keys) for (const way of [0, 1, 2]) {
+    const t = arrange(id, { key, way });
+    assert.equal(t.beats, arrange(id).beats, 'as long as the others');
+    assert.equal(t.rows.reduce((s, r) => s + r.bars, 0) * t.bar, t.beats);
     assert.equal(t.beats % t.part, 0, `${id}: solos fill the form`);
     const end = t.ending(t.beats);
     const chords = [...Array.from({ length: t.beats }, (_, b) => t.at(b).chord), ...Array.from({ length: 12 }, (_, b) => end(t.beats + b).chord)];
@@ -32,7 +33,7 @@ test('every tune, in every key it is called in, is well formed', () => {
       for (let s = 0; s < KEY_STEPS; s++) assert.equal(stepOf(c, noteAt(c, s)), s);
       for (let m = 53; m < 84; m++) if (isOdd(c, m)) assert.notEqual(reharmonise(c, m).symbol, c.symbol);
     }
-    assert.equal(end(t.beats + 8).start, t.beats + 8);
+    assert.equal(end(t.beats + 2 * t.bar).start, t.beats + 2 * t.bar);
   }
 });
 
@@ -45,10 +46,10 @@ test('moved to another key, a tune is the same tune', () => {
 test('the set goes through every tune before it repeats, and never plays one twice running', () => {
   for (let seed = 1; seed < 40; seed++) {
     const set = new Setlist({ rng: seeded(seed), first: 'blues' });
-    const order = Array.from({ length: 12 }, () => set.next().id);
+    const order = Array.from({ length: 3 * ids.length }, () => set.next().id);
     assert.equal(order[0], 'blues');
-    for (let i = 0; i < 12; i += 4) assert.equal(new Set(order.slice(i, i + 4)).size, 4, order.join());
-    for (let i = 1; i < 12; i++) assert.notEqual(order[i], order[i - 1]);
+    for (let i = 0; i < order.length; i += ids.length) assert.equal(new Set(order.slice(i, i + ids.length)).size, ids.length, order.join());
+    for (let i = 1; i < order.length; i++) assert.notEqual(order[i], order[i - 1]);
   }
   assert.ok(ids.includes(new Setlist({ first: 'no such tune' }).next().id));
 });
@@ -64,8 +65,8 @@ test('a tune is counted in, played, ended and then silent, whatever the tune', (
       assert.ok(Number.isFinite(e.beat) && e.dur > 0 && e.vel > 0 && e.vel <= 1, JSON.stringify(e));
       for (const m of e.midis ?? []) assert.ok(Number.isInteger(m) && m >= RANGE[e.inst][0] && m <= RANGE[e.inst][1], `${id} ${e.inst} ${m}`);
     }
-    assert.ok(p.filter((e) => e.beat < from + 3.9).every((e) => e.hit === 'click'));
-    for (let b = from; b < band.lastHit; b += 4) assert.ok(p.some((e) => e.beat >= b && e.beat < b + 4), `${id}: nothing from ${b}`);
+    assert.ok(p.filter((e) => e.beat < from + tune.bar - 0.1).every((e) => e.hit === 'click'));
+    for (let b = from; b < band.lastHit; b += tune.bar) assert.ok(p.some((e) => e.beat >= b && e.beat < b + tune.bar), `${id}: nothing from ${b}`);
     for (const inst of ['horn', 'piano', 'bass', 'drums']) assert.ok(p.some((e) => e.tag === 'end' && e.inst === inst), `${id}: ${inst} at the end`);
     assert.ok(Math.max(...p.map((e) => e.beat)) < band.over, `${id} plays on`);
     assert.equal(band.leader(band.over + 10), null);
@@ -77,8 +78,8 @@ test('where it is', () => {
   const band = new Band({ tune });
   const from = band.play(tune, 0);
   assert.deepEqual(band.where(from), { in: 'intro', done: 0 });
-  assert.deepEqual(band.where(from + INTRO), { in: 'tune', time: 1, times: 6, done: 0 });
-  assert.deepEqual(band.where(from + INTRO + 48 * 5 + 24), { in: 'tune', time: 6, times: 6, done: 0.5 });
+  assert.deepEqual(band.where(from + INTRO * 4), { in: 'tune', time: 1, times: 6, done: 0 });
+  assert.deepEqual(band.where(from + INTRO * 4 + 48 * 5 + 24), { in: 'tune', time: 6, times: 6, done: 0.5 });
   assert.equal(band.where(band.outroAt).in, 'outro');
   assert.equal(band.where(band.over).in, 'over');
 });
@@ -133,4 +134,28 @@ test('ending early keeps to the four-bar phrases', () => {
   assert.equal(band.outroAt, 160);
   band.finish(158);
   assert.equal(band.outroAt, 160, 'once is enough');
+});
+
+test('asked for only one kind, the band stays with it, but never plays it the same way twice running', () => {
+  for (const id of ids) {
+    const set = new Setlist({ rng: seeded(9), only: [id] });
+    const tunes = Array.from({ length: 12 }, () => set.next());
+    assert.ok(tunes.every((t) => t.id === id));
+    for (let i = 1; i < tunes.length; i++) {
+      assert.notEqual(tunes[i].key, tunes[i - 1].key);
+      assert.notEqual(tunes[i].way, tunes[i - 1].way);
+    }
+    assert.equal(new Set(tunes.map((t) => t.way)).size, 3);
+  }
+  const two = new Setlist({ rng: seeded(4), only: ['funk', 'blues', 'polka'] });
+  const order = Array.from({ length: 8 }, () => two.next().id);
+  for (let i = 1; i < 8; i++) assert.notEqual(order[i], order[i - 1]);
+  assert.deepEqual(new Set(order), new Set(['funk', 'blues']));
+  two.choose(['waltz']);
+  assert.equal(two.next().id, 'waltz', 'changed in the middle of the evening');
+  assert.equal(two.next().id, 'waltz');
+  two.choose([]);
+  assert.deepEqual(two.only, []);
+  assert.equal(new Set(Array.from({ length: ids.length }, () => two.next().id)).size, ids.length, 'and back to all');
+  for (const only of [['polka'], [''], ['constructor']]) assert.ok(ids.includes(new Setlist({ only }).next().id), 'nothing it knows: then everything');
 });
