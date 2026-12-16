@@ -213,6 +213,12 @@ export class Stage {
     return Object.keys(PLACES)[Math.floor(sx / SLOT)] ?? null;
   }
 
+  /** Is the cat at the window there? */
+  cat(x, y) {
+    const r = this.canvas.getBoundingClientRect();
+    return !!(this.seats && this.view) && this.window.touches(x - r.left, y - r.top);
+  }
+
   /** Something thrown to the band, from anywhere in the room: hands, and hearts of a pink that is nobody's: not a hand's, nor the drums'. */
   toss() {
     const kind = Math.random() < 0.5 ? 'heart' : 'hands';

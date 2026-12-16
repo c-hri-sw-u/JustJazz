@@ -58,7 +58,7 @@ The bass and the drums are hard to play alone, so there a key held down goes on 
 | `serve.py` | Serves the page, and passes questions on with the key |
 | `tools/compare.js` | Puts the same situations to several models |
 | `src/audio.js` | Sound: trumpet, piano and bass are samples, drums are synthetic |
-| `src/crowd.js` | The room, cheering and clapping: recordings in `assets`, in turn |
+| `src/crowd.js` | The room, cheering and clapping, and a cat: recordings in `assets`, in turn |
 | `src/stage.js` | The four instruments, how they move, and which one a click lands on |
 | `src/window.js` | The window at the right, and who walks by outside. The better the band plays, the more of them stop to listen |
 | `src/crayon.js` | The crayon they are drawn with, after the pictures in `docs/style-ref` |
@@ -75,7 +75,7 @@ Three numbers at the top of `src/band.js` shape most of the feel, all in beats: 
 
 The samples (FluidR3) load from `gleitz.github.io/midi-js-soundfonts` when the page opens. Without a network, a synthetic tone stands in.
 
-The two crowd recordings in `assets` are by freesound_community on Pixabay, free to use under the [Pixabay Content License](https://pixabay.com/service/license-summary/). That licence goes with the recordings; they are here as part of this page, not to be passed on by themselves.
+The two crowd recordings in `assets` are by freesound_community on Pixabay, and the two of a cat by dragon-studio and sound_garage there; all are free to use under the [Pixabay Content License](https://pixabay.com/service/license-summary/). That licence goes with the recordings; they are here as part of this page, not to be passed on by themselves.
 
 ## The decision model
 
@@ -122,4 +122,4 @@ Free to use, change and share, but not for making money: [PolyForm Noncommercial
 
 Required Notice: Copyright 2026 Chris (https://gochris.work)
 
-The licence is for what was made here. The crowd recordings and the instrument samples are other people’s, under their own terms: see *Where things are*.
+The licence is for what was made here. The crowd and cat recordings and the instrument samples are other people’s, under their own terms: see *Where things are*.

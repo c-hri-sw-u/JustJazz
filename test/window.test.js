@@ -95,3 +95,17 @@ test('the cat counts as well, once for each time it comes up', () => {
   assert.equal(w.cat, null);
   assert.equal(w.stopped, 1);
 });
+
+test('the cat can be touched only while it sits, and stays to finish what it says', () => {
+  const w = new Window();
+  assert.equal(w.touches(10, 10), false, 'no cat');
+  w.cat = { ...visitor(), stay: 5, box: [0, 0, 20, 20] };
+  assert.equal(w.touches(10, 10), false, 'still in the air');
+  w.cat.age = 4.5;
+  assert.equal(w.touches(10, 10), true);
+  assert.equal(w.touches(30, 10), false);
+  w.meow(1.9);
+  assert.ok(w.cat.stay > 4.5 + 1.9);
+  w.cat.age = 9;
+  assert.equal(w.touches(10, 10), false, 'off again');
+});

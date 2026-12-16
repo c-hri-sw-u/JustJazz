@@ -426,7 +426,15 @@ addEventListener('keydown', (e) => {
   const n = /^(?:Digit|Numpad)([1-4])$/.exec(e.code)?.[1];
   if (n && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) sit(SEATS[n - 1]);
 });
-$('stage').addEventListener('pointerdown', (e) => { const i = stage.at(e.clientX, e.clientY); if (i) sit(i); });
+$('stage').addEventListener('pointerdown', (e) => {
+  if (stage.cat(e.clientX, e.clientY)) { // nobody is told of this one
+    const seconds = sound.cat.meow();
+    if (seconds) stage.window.meow(seconds);
+    return;
+  }
+  const i = stage.at(e.clientX, e.clientY);
+  if (i) sit(i);
+});
 $('stage').addEventListener('pointermove', (e) => { $('stage').style.cursor = !started || stage.at(e.clientX, e.clientY) ? 'pointer' : ''; });
 
 const keys = Array.from({ length: KEY_STEPS }, (_, step) => {

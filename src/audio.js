@@ -5,7 +5,7 @@
 // A sample is the same every time, and a player never is. So no two notes are quite alike:
 // a loud one is brighter and a soft one darker, and the trumpet has breath and some grit.
 
-import { Crowd } from './crowd.js';
+import { Cat, Crowd } from './crowd.js';
 
 const CDN = 'https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM';
 const FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
@@ -40,7 +40,7 @@ export class Sound {
     cut.frequency.value = 220;
     cut.connect(room).connect(this.master);
     this.out = {};
-    for (const [inst, { gain, pan, wet }] of [...Object.entries(SOUNDS), ['drums', { gain: 0.5, pan: 0.1, wet: 0.42 }], ['crowd', { gain: 0.6, pan: 0, wet: 0.12 }]]) {
+    for (const [inst, { gain, pan, wet }] of [...Object.entries(SOUNDS), ['drums', { gain: 0.5, pan: 0.1, wet: 0.42 }], ['crowd', { gain: 0.6, pan: 0, wet: 0.12 }], ['cat', { gain: 0.6, pan: 0.6, wet: 0.3 }]]) {
       const g = ctx.createGain();
       g.gain.value = gain;
       const p = ctx.createStereoPanner();
@@ -57,6 +57,7 @@ export class Sound {
     this.rasp = this.raspSound();
     this.grit = gritCurve();
     this.crowd = new Crowd(ctx, this.out.crowd);
+    this.cat = new Cat(ctx, this.out.cat);
     this.loaded = this.load();
   }
 
@@ -98,6 +99,7 @@ export class Sound {
 
   async load() {
     this.crowd.load(); // the band does not wait for the people
+    this.cat.load();
     const jobs = [];
     for (const [inst, s] of Object.entries(SOUNDS)) {
       for (let m = s.from; m <= s.to; m += s.every) {

@@ -150,6 +150,19 @@ export class Window {
     } else if (!this.rain && (this.prowl -= dt) < 0) this.cat = visitor();
   }
 
+  /** Is the cat at this place on the page, and has it sat down? */
+  touches(x, y) {
+    const { cat } = this;
+    if (!cat?.box || cat.age < LEAP || cat.age > LEAP + cat.stay) return false;
+    const [left, top, right, bottom] = cat.box;
+    return x > left && x < right && y > top && y < bottom;
+  }
+  /** It says something, for so many seconds, and is in no hurry to go. */
+  meow(seconds) {
+    this.cat.says = { from: this.cat.age, to: this.cat.age + seconds };
+    this.cat.stay = Math.max(this.cat.stay, this.cat.age + seconds + 1.5);
+  }
+
   /** `at` is from place(). `look` is 'light' or 'dark', and `ink` draws every line. */
   draw(g, crayon, { ink, look, alpha = 1 }, at, beat, now, calm = false) {
     const c = SCENES[look], { w, h } = at;
@@ -346,6 +359,10 @@ export class Window {
   sitter(g, crayon, bare, cat, ink, [x, y], s, beat, w) {
     const { drop, stretch } = leap(cat), L = Math.max(1.5, w / 95) / s, sway = Math.sin(beat * Math.PI / 2) * 0.014;
     const part = (points) => { bare(points); crayon.draw([...points, points[0], points[1]], L); };
+    const { says } = cat;
+    // Like the people it has no mouth: when it speaks, its whiskers shake.
+    const shake = says && cat.age < says.to ? Math.sin((cat.age - says.from) * 24) * 0.016 * Math.sin((cat.age - says.from) / (says.to - says.from) * Math.PI) ** 0.5 : 0;
+    cat.box = [x - Math.max(0.13 * s, 16), y - 0.28 * s, x + Math.max(0.13 * s, 16), y + 4]; // easy to hit, with a finger too
     g.save();
     g.translate(x, y + drop * s);
     g.scale(s * cat.to / Math.sqrt(stretch), s * stretch);
@@ -355,7 +372,7 @@ export class Window {
       ...curve([[0.047, -0.195], [0.05, -0.17], [0.032, -0.147], [0, -0.14], [-0.032, -0.147], [-0.05, -0.17], [-0.047, -0.195]])]);
     g.fillStyle = ink;
     for (const eye of [-0.019, 0.019]) { g.beginPath(); g.arc(eye, -0.182, Math.max(0.0075, 0.9 / s), 0, 7); g.fill(); }
-    for (const way of [-1, 1]) for (const v of [-0.168, -0.158]) crayon.draw(line([[way * 0.034, v], [way * 0.072, v + (v + 0.163) * 1.2]]), L * 0.7, ink);
+    for (const way of [-1, 1]) for (const v of [-0.168, -0.158]) crayon.draw(line([[way * 0.034, v], [way * 0.072, v + (v + 0.163) * 1.2 + shake]]), L * 0.7, ink);
     g.restore();
   }
 }

@@ -58,3 +58,41 @@ export class Crowd {
     return r.to - r.from;
   }
 }
+
+/** What the cat at the window has to say, when somebody touches it. Levels as above; both begin with a little silence. */
+export const MEOWS = [
+  { url: new URL('../assets/dragon-studio-cute-cat-meow-472372.mp3', import.meta.url).href, from: 0.15, level: 0.8 },
+  { url: new URL('../assets/sound_garage-cat-meow-8-fx-306184.mp3', import.meta.url).href, from: 0.14, level: 1.6 },
+];
+export class Cat {
+  constructor(ctx, out) {
+    Object.assign(this, { ctx, out, ready: [], last: null, until: 0 });
+  }
+  async load() {
+    await Promise.all(MEOWS.map(async (m) => {
+      try {
+        const got = await fetch(m.url);
+        if (!got.ok) throw new Error(`${got.status}`);
+        this.ready.push({ ...m, buffer: await this.ctx.decodeAudioData(await got.arrayBuffer()) });
+      } catch (e) { console.warn(`The cat is silent: ${e.message}`); }
+    }));
+  }
+  /** One of them, and then the other. Returns how many seconds it lasts, or 0 while it is still at it. */
+  meow() {
+    const at = this.ctx.currentTime;
+    if (at < this.until) return 0;
+    const m = this.ready.find((r) => r !== this.last) ?? this.last;
+    if (!m) return 0;
+    this.last = m;
+    const src = this.ctx.createBufferSource(), g = this.ctx.createGain(), pitch = 0.95 + Math.random() * 0.1;
+    src.buffer = m.buffer;
+    src.playbackRate.value = pitch;
+    g.gain.value = m.level;
+    src.connect(g).connect(this.out);
+    src.start(at, m.from);
+    src.onended = () => g.disconnect();
+    const lasts = (m.buffer.duration - m.from) / pitch;
+    this.until = at + lasts;
+    return lasts;
+  }
+}

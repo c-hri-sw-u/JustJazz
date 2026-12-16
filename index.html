@@ -311,6 +311,8 @@
     footer { padding-top: 4px; padding-bottom: 8px; }
     #clap svg { width: 41px; height: 36px; } #mute svg { width: 38px; height: 38px; }
   }
+  /* Mute at the bottom right does the same there, and a finger has no slider to pull. */
+  @media (pointer: coarse), (max-width: 600px) { #speaker, #volume { display: none; } }
   @media (max-width: 720px) { .tips .desk, footer kbd { display: none; } }
   @media (pointer: coarse) { kbd, footer kbd, .desk, #volume { display: none; } .touch { display: inline; } div.touch { display: block; } }
 </style>
