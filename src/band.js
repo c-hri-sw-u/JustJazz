@@ -7,7 +7,7 @@
 //   walk  = the bass line
 //   comp  = the piano's chords
 //   reply = an answer to the visitor
-//   solo  = the band playing by itself
+//   solo  = the band playing by itself: the theme of the tune (theme.js), or a solo
 //   hand  = what the visitor's own player goes on with while they hold a key
 //   end   = the last chord, which nobody can take away
 //
@@ -29,6 +29,7 @@
 import { noteAt, nearestChordStep, isOdd, reharmonise, voicing } from './music.js';
 import { PARTS, possible } from './moves.js';
 import { answerSlip, partSlip } from './slip.js';
+import { compose, motifFrom, fit, themeBars } from './theme.js';
 
 const PHRASE_GAP = 0.9; // beats of quiet that end a phrase
 const IDLE_BEATS = 12; // quiet for this long and the band takes over
@@ -161,6 +162,10 @@ export class Band {
     this.outroAt = Infinity; // and on which its ending does
     this.over = Infinity; // the last chord has rung, and nobody plays any more
     this.intro = INTROS.band;
+    this.theme = null; // the melody of this tune: { units, seeded }
+    this.singers = ['horn']; // who plays it
+    this.fresh = false; // it has just been made from something of the visitor's, and not been heard yet
+    this.themeLine = null; // its number among the lines, this time
     this.opener = 0; // the place in SET this tune begins at
     this.heat = 0; // what applause has done to them: 0 to 1
     this.energy = 0.4;
@@ -237,10 +242,46 @@ export class Band {
   leader(beat) {
     if (this.playing) return this.mine;
     if (this.replying(beat)) return this.reply.inst;
-    if (this.idle(beat)) return this.soloNow;
+    if (this.idle(beat) || this.inTheme(beat)) return this.soloNow;
     return null; // the floor is open: the visitor's to take
   }
   get part() { return this.planned ?? SET[(this.opener + Math.max(0, this.section)) % SET.length]; }
+  // ---- the theme, at the start and at the end
+
+  get themeBeats() { return themeBars(this.tune) * this.bar; }
+  /** Is this where it is played? */
+  inTheme(beat) {
+    if (!this.theme || beat < this.introEnd || beat >= this.outroAt) return false;
+    return beat < this.introEnd + this.themeBeats || beat >= this.outroAt - this.themeBeats;
+  }
+  /** Can the visitor still begin the tune? A phrase that ends by now becomes its theme. */
+  open(beat) { return !!this.theme && beat < this.introEnd + 2 * this.bar; }
+  /** Who plays it now: not on the visitor's own instrument, if they are about. */
+  get themeFor() {
+    const others = this.singers.filter((i) => i !== this.mine || this.nextBeat - this.lastOn > 32);
+    return others.length ? others : [this.mine === 'horn' ? 'piano' : 'horn'];
+  }
+  /** The visitor's phrase is the beginning of the tune. */
+  takeUp(phrase) {
+    this.theme = compose(this.tune, this.rng, motifFrom(phrase, this.tune, this.rng, this.mine !== 'drums'));
+    this.fresh = true;
+    this.themeLine = null;
+  }
+  /** Two bars of it, from `b`. */
+  playTheme(b, unit, last = false) {
+    if (this.themeLine === null) {
+      this.themeLine = this.theme.seeded ? ++this.lines : -(b + 1);
+      this.news.push(last ? 'head-out' : 'head');
+    }
+    this.fresh = false;
+    const who = this.themeFor;
+    for (const { t, dur, midi, src } of fit(unit, (t) => this.chordAt(this.swing(b + t)))) {
+      who.forEach((inst, i) => this.queue.push({
+        beat: this.swing(b + t), dur: this.swing(b + t + dur) - this.swing(b + t), inst, tag: 'solo', vel: i ? 0.55 : 0.8, midis: [midi], line: this.themeLine, how: 'theme', by: 'rules', ...(src === undefined ? {} : { src }),
+      }));
+    }
+  }
+
   soloist(beat) {
     const at = Math.max(0, this.section);
     if (this.backing(beat)) { // somebody they can back
@@ -351,7 +392,7 @@ export class Band {
     this.lastOff = -Infinity; // no waiting: somebody can solo over this at once
     this.cut({ piano: 'comp', bass: 'walk', drums: 'time' }[this.mine]);
     if (this.reply?.inst === this.mine) { this.cut('reply'); this.reply = null; }
-    if (this.soloNow && this.soloNow !== 'horn' && this.soloNow !== 'piano' || this.soloNow === this.mine) {
+    if (this.soloNow && this.soloNow !== 'horn' && this.soloNow !== 'piano' || this.soloNow === this.mine || (this.inTheme(this.nextBeat) && this.singers.includes(this.mine))) {
       this.cut('solo');
       this.soloFrom = 0;
     }
@@ -382,6 +423,10 @@ export class Band {
     this.wasAlone = false;
     this.section = -1;
     this.soloFrom = this.turns = this.heat = 0;
+    this.theme = compose(tune, this.rng);
+    this.singers = any(slow ? [['horn'], ['piano']] : [['horn'], ['piano'], ['horn', 'piano'], ['horn', 'piano']]);
+    this.fresh = false;
+    this.themeLine = null;
     this.down.clear();
     this.walking = null;
     this.phrase = [];
@@ -413,6 +458,17 @@ export class Band {
 
   /** Applause in the middle of it. They like that, and play up. */
   cheer(much = 0.1) { this.heat = Math.min(1, this.heat + much); }
+
+  /**
+   * How exciting it is just now, from 0 to 1, for whoever hears it from outside: how lively
+   * they play, how much they and the visitor have had to say to each other, and applause.
+   */
+  thrill(beat) {
+    const lively = (this.energy / (this.tune.feel === 'ballad' ? 0.6 : 1) - 0.2) / 0.65; // a ballad is quiet, and can be as good
+    const talk = this.answers.filter((a) => beat - a.end < 40).length / 3;
+    const part = (x) => Math.max(0, Math.min(1, x));
+    return part(0.5 * part(lively) + 0.35 * part(talk) + 0.4 * this.heat);
+  }
 
   /** Where in the evening this is, for showing. `time` counts from 1; `done` goes from 0 to 1. */
   where(beat) {
@@ -482,6 +538,12 @@ export class Band {
     const phrase = this.melody();
     this.remembered = phrase;
     this.phrases++;
+    if (this.open(now) && !(this.theme.seeded && phrase.length < 3)) { // a note or two more do not change it again
+      this.takeUp(phrase);
+      this.heard = [...this.heard, phrase].slice(-MEMORY);
+      this.phrase = [];
+      return;
+    }
     const move = this.choose(phrase);
     this.phrase = [];
     this.heard = [...this.heard, phrase].slice(-MEMORY);
@@ -637,10 +699,10 @@ export class Band {
     const { part } = this.tune;
     if (now >= this.outroAt - 2) return null;
     let key = null, slip;
-    if (this.playing && !this.down.size && now - this.lastOff >= THINK && this.replies > 0) {
+    if (this.playing && !this.down.size && now - this.lastOff >= THINK && this.replies > 0 && !this.open(now)) {
       key = `answer ${this.lastOff}`;
       slip = () => answerSlip(this, this.melody(), now);
-    } else if (this.soloNow && this.idle(now) && !this.backing(now) && now % part >= part - 2 * this.bar && now + part / 2 < this.outroAt && now - this.lastOn < FRESH) {
+    } else if (this.soloNow && this.idle(now) && !this.backing(now) && now % part >= part - 2 * this.bar && now + part / 2 < this.outroAt && !this.inTheme((Math.floor(now / part) + 1) * part) && now - this.lastOn < FRESH) {
       key = `part ${Math.floor(now / part) + 1}`;
       slip = () => partSlip(this, now);
     }
@@ -694,8 +756,12 @@ export class Band {
     if (b < this.introEnd) return this.playIntro(b, this.intros - (this.introEnd - b));
     if (b === this.introEnd && this.tune.feel !== 'ballad') this.drum(b, 'crash', 0.6);
     const idle = this.idle(b);
-    if (idle && b % this.tune.part === 0) this.nextPart(b);
-    const solo = idle ? this.soloist(b) : null;
+    const theme = this.inTheme(b);
+    if (theme && b === Math.max(this.introEnd + this.themeBeats, this.outroAt - this.themeBeats)) this.themeLine = null; // it comes back
+    // It goes on soon after the visitor, and at once with what they began.
+    const sung = theme && !this.playing && !this.replying(b) && (idle || this.fresh || b - this.lastOff > 4);
+    if (idle && !theme && b % this.tune.part === 0) this.nextPart(b);
+    const solo = sung ? this.themeFor[0] : idle && !theme ? this.soloist(b) : null;
     if (solo !== this.soloNow && (solo === 'bass' || solo === 'drums')) this.news.push(`${solo}-solo`);
     this.soloNow = solo;
     const who = this.leader(b);
@@ -705,6 +771,7 @@ export class Band {
     let goal = 0.35 + 0.2 * Math.sin(form * Math.PI);
     if (this.playing) goal = Math.min(1, 0.35 + this.phrase.length * 0.05);
     else if (this.backing(b)) goal = Math.min(1, 0.3 + this.onsets.filter((t) => b - t < 4).length * 0.05);
+    else if (theme) goal = b >= this.outroAt - this.themeBeats ? 0.65 : 0.45;
     else if (idle) goal = this.part.energy;
     if (this.tune.feel === 'ballad') goal *= 0.6;
     goal = Math.min(1, goal + this.heat * 0.5);
@@ -718,7 +785,10 @@ export class Band {
       this.playComp(b, who);
     }
     this.playDrums(b, who, alone);
-    if (solo === 'drums') { if (b % this.four === 0) this.playDrumSolo(b); }
+    if (theme) {
+      const at = (b - this.introEnd) % this.tune.beats, unit = 2 * this.bar;
+      if (sung && at % unit === 0) this.playTheme(b, this.theme.units[at / unit], b >= this.outroAt - this.themeBeats);
+    } else if (solo === 'drums') { if (b % this.four === 0) this.playDrumSolo(b); }
     else if (solo && b % this.bar === 0 && b % this.four !== 3 * this.bar && b >= this.soloFrom) this.playSolo(b);
   }
 
@@ -727,7 +797,8 @@ export class Band {
     const who = this.leader(b);
     const { bass, piano, drums } = this.intro;
     if (count >= bass * this.bar) this.playBass(b, who);
-    if (count >= piano * this.bar) this.playComp(b, who);
+    if (count === piano * this.bar && piano < bass && !(this.mine === 'piano' && this.backing(b))) this.comp(b, this.bar - 0.6, 0.5, 'comp'); // alone, it says where the beat is
+    else if (count >= piano * this.bar) this.playComp(b, who);
     if (count >= drums * this.bar) this.playDrums(b, who, false);
     if (this.intro === INTROS.drums && count === this.bar && !(this.mine === 'drums' && who)) this.playDrumIntro(b);
   }
@@ -760,7 +831,10 @@ export class Band {
     this.playBass(b, who);
     this.playComp(b, who);
     this.playDrums(b, who, false);
-    if (i === 0 && this.soloNow) this.playSolo(b);
+    if (i === 0 && this.soloNow) { // the first of the theme once more, or a line
+      if (this.theme) this.playTheme(b, this.theme.units[0], true);
+      else this.playSolo(b);
+    }
     if (i === 2 * this.bar - 1 && this.tune.feel !== 'ballad') this.fill(b, 1, 'end');
   }
 

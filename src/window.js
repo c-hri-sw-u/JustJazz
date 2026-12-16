@@ -71,12 +71,16 @@ export function passer(rain = false) {
     bright: Math.floor(Math.random() * 4), other: 1 + Math.floor(Math.random() * 3), // a hat is never the colour of what goes with it
     hat: child ? 'bobble' : any(['none', 'none', 'bun', 'curls', 'hat', 'bobble']),
     with: child && !rain ? any(['balloon', 'none']) : any(rain ? ['umbrella', 'umbrella', 'umbrella', 'case'] : ['none', 'none', 'scarf', 'scarf', 'case']),
-    stop: Math.random() < 0.3 ? 0.35 + Math.random() * 0.3 : null, // where they stop to listen, and for how many beats
+    stop: 0.35 + Math.random() * 0.3, // where they stop to listen, if they do, and for how many beats
+    hurry: Math.random(), // how good it has to be for that
     stay: 8 + Math.floor(Math.random() * 3) * 4, facing: 0,
   };
 }
 
 const LEAP = 0.55; // seconds in the air
+/** How likely somebody is to stop, when what they hear is so exciting, from 0 to 1. */
+export const stops = (thrill) => 0.1 + 0.8 * Math.max(0, Math.min(1, thrill));
+
 /** A cat that jumps up on the sill, sits and looks in for `stay` seconds, and jumps down again. */
 export const visitor = () => {
   const to = any([-1, 1]);
@@ -98,6 +102,7 @@ export class Window {
     this.walkers = [];
     this.across = across();
     this.rain = false;
+    this.thrill = 0.25; // how exciting the music is, from 0 to 1: band.js says
     this.next = 3; // seconds until somebody comes
     this.cat = null;
     this.prowl = between(14, 30); // seconds until the cat does
@@ -116,8 +121,10 @@ export class Window {
       this.next = 5 + Math.random() * 11;
     }
     for (const p of this.walkers) {
-      const listening = p.stop !== null && p.stay > 0 && (p.u - p.stop) * p.to >= 0;
-      if (listening) p.stay -= beats;
+      const here = (p.u - p.stop) * p.to >= 0;
+      if (here) p.stopped ??= p.hurry < stops(this.thrill); // they make up their mind as they pass
+      const listening = here && p.stopped && p.stay > 0;
+      if (listening) p.stay -= beats * (1.3 - this.thrill); // and find it hard to go while it is good
       else p.u += p.to * p.speed * dt;
       p.facing += ((listening ? 1 : 0) - p.facing) * (1 - Math.exp(-7 * dt));
     }

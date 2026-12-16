@@ -23,13 +23,14 @@ const ANSWERS = {
 };
 export const answered = (move, inst, mine) => ANSWERS[move](NAMES[inst] ?? 'band', mine === 'drums' ? 'rhythm' : 'line');
 export const REMEMBERED = (inst) => `The ${NAMES[inst]} remembers something you played.`;
+export const TAKEN = (back) => (back ? 'The tune you began comes back.' : 'The band makes the tune out of what you played.');
 export const FITTED = 'The piano changed the chord to fit your note.';
 
 // The same in two or three words, under the line itself (talk.js).
 export const TAGS = {
   echo: 'Yours, again', answer: 'Yours, upside down', lift: 'Yours, higher', tail: 'The end of yours', finish: 'Finishing yours',
   pounce: 'A quick reply', voices: 'Yours, shared', bones: 'Yours, simpler', adorn: 'Yours, with more notes', recall: 'Yours, from before',
-  unison: 'Yours, all together', pad: 'Chords under yours', space: 'An answer on the drums', hush: 'Room for you',
+  unison: 'Yours, all together', pad: 'Chords under yours', space: 'An answer on the drums', hush: 'Room for you', theme: 'The tune, from yours',
 };
 
 /** With nothing new to tell: who has the floor. */
@@ -55,6 +56,8 @@ export const LESSONS = {
   'cut-in': 'You cut in, and the band made room at once.',
   unison: 'The whole band plays your line together. That is called unison.',
   hush: 'The band drops out and leaves you the space. That is called a break.',
+  head: 'First the tune itself, made up just now. That is called the head.',
+  'head-out': 'Here is the tune again. That means they are nearly done.',
   tag: 'The last few chords once more, to say goodbye. That is called a tag.',
   cheer: 'Clapping in the middle of a tune is good manners in jazz.',
   remembered: 'Listen: this line grew out of something you played.',

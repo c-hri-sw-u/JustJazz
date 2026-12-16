@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Window, across, leap, passer, place, visitor } from '../src/window.js';
+import { Window, across, leap, passer, place, stops, visitor } from '../src/window.js';
 
 test('there is a window only where the page has room for it', () => {
   assert.equal(place(1100, 1000, 500), null);
@@ -48,4 +48,24 @@ test('the cat jumps up, sits, and jumps down again, and is not out in the rain',
   assert.equal(window.cat, null);
   for (let t = 0; t < 200; t += 0.05) window.step(0.05, 0.1, false);
   assert.equal(window.cat, null);
+});
+
+test('the more exciting the music, the more people stop, and the longer', () => {
+  const evening = (thrill) => {
+    const window = new Window(), seen = new Set();
+    let still = 0;
+    window.thrill = thrill;
+    for (let t = 0; t < 20000; t += 0.05) {
+      window.step(0.05, 0.1, false);
+      for (const p of window.walkers) { seen.add(p); if (p.facing > 0.5) still += 0.05; }
+    }
+    const stopped = [...seen].filter((p) => p.stopped).length;
+    return { share: stopped / seen.size, each: still / stopped };
+  };
+  const dull = evening(0), fair = evening(0.5), great = evening(1);
+  assert.ok(dull.share < 0.17 && dull.share > 0.03, `${dull.share}`);
+  assert.ok(Math.abs(fair.share - 0.5) < 0.1, `${fair.share}`);
+  assert.ok(great.share > 0.8 && great.share < 1, `${great.share}`);
+  assert.ok(dull.each < fair.each && fair.each < great.each, `${dull.each} ${fair.each} ${great.each}`);
+  assert.ok(stops(-1) >= 0 && stops(9) <= 1);
 });

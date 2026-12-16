@@ -159,3 +159,22 @@ test('asked for only one kind, the band stays with it, but never plays it the sa
   assert.equal(new Set(Array.from({ length: ids.length }, () => two.next().id)).size, ids.length, 'and back to all');
   for (const only of [['polka'], [''], ['constructor']]) assert.ok(ids.includes(new Setlist({ only }).next().id), 'nothing it knows: then everything');
 });
+
+test('it is more exciting with a visitor who talks with the band, and with applause', () => {
+  for (const id of ['rhythm', 'ballad']) {
+    const tune = arrange(id);
+    const mean = (act) => {
+      const band = new Band({ tune, rng: seeded(4) });
+      band.play(tune, 0);
+      let sum = 0, n = 0;
+      const from = band.introEnd + 40; // well inside it
+      run(band, from, from + 76, (t) => { act(t, band); const x = band.thrill(t); assert.ok(x >= 0 && x <= 1); if (t > from + 30) { sum += x; n++; } });
+      return sum / n;
+    };
+    const alone = mean(() => {});
+    const talking = mean((t, band) => { const k = Math.round(t * 20) % 240; if (k < 80 && k % 20 === 0) band.userOn(t, 6 + k / 20); if (k < 80 && k % 20 === 10) band.userOff(t); });
+    const cheered = mean((t, band) => { if (Math.round(t * 20) % 200 === 0) band.cheer(0.5); });
+    assert.ok(talking > alone + 0.15, `${id}: ${talking} against ${alone}`);
+    assert.ok(cheered > alone + 0.1, `${id}: ${cheered} against ${alone}`);
+  }
+});

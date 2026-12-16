@@ -1,5 +1,5 @@
 // The tunes. Only chord changes, which musicians share and play freely; the melodies are
-// made up as they go. Each is written in one key, and moved to another when it is called.
+// made up as they go (theme.js). Each is written in one key, and moved to another when it is called.
 
 import { chord, transpose } from './music.js';
 

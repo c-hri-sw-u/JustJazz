@@ -5,7 +5,7 @@ import { Sound } from './audio.js';
 import { Decider } from './decider.js';
 import { Stage, PLACES, COLOUR } from './stage.js';
 import { Talk } from './talk.js';
-import { Captions, answered, floor, REMEMBERED, FITTED } from './captions.js';
+import { Captions, answered, floor, REMEMBERED, FITTED, TAKEN } from './captions.js';
 import * as how from './how.js';
 import * as cards from './cards.js';
 
@@ -85,6 +85,7 @@ let before = performance.now() / 1000; // the last frame
 let quietUntil = 0; // no words until then
 let played = false; // has the visitor joined in yet?
 const JOIN = matchMedia('(pointer: coarse)').matches ? 'Tap the keys below to join in.' : 'Press any letter key, or tap the keys below, to join in.';
+const BEGIN = JOIN.replace('join in', 'begin the tune'); // while it is still to be begun
 
 // ---- before the music
 //
@@ -330,7 +331,7 @@ function showEvent(e, at) {
   if (e.bends) tell(FITTED);
   if (e.src !== undefined && e.line > told) {
     told = e.line;
-    tell(e.tag === 'solo' ? REMEMBERED(e.inst) : answered(band.lastMove, e.inst, band.mine));
+    tell(e.how === 'theme' ? TAKEN(e.beat > (band.introEnd + band.outroAt) / 2) : e.tag === 'solo' ? REMEMBERED(e.inst) : answered(band.lastMove, e.inst, band.mine));
   }
   if (e.tag === 'hand') return keepTime(at);
   struck[e.inst] = at;
@@ -520,12 +521,13 @@ function showWords(beat, count) {
   if (count >= 1 && count <= tune.bar) text = '';
   else if (!news && band.where(beat).in !== 'over') {
     text = played ? floor({ leader: band.leader(beat), mine: band.mine, playing: band.playing, backing: band.backing(beat) }) : JOIN;
+    if (band.open(beat) && !band.theme.seeded && !band.playing && beat < band.introEnd) text = played ? 'Begin the tune, if you like: a few notes will do.' : BEGIN;
   }
   if ($('say').textContent === text) return;
   $('say').textContent = text;
   $('say').classList.toggle('idle', !news && played);
-  $('say').classList.toggle('join', text === JOIN);
-  if (text === JOIN) circle($('say'));
+  $('say').classList.toggle('join', text === JOIN || text === BEGIN);
+  if (text === JOIN || text === BEGIN) circle($('say'));
   $('say').getAnimations().forEach((a) => { a.cancel(); a.play(); });
 }
 
@@ -555,6 +557,7 @@ function frame() {
   $('count').textContent = count >= 1 && count <= tune.bar ? count : '';
   if (started) showWords(beat, count);
   if (now < thrown.until && now > thrown.next) { stage.toss(); thrown.next = now + 0.09; }
+  stage.window.thrill = started && band.where(beat).in !== 'over' ? band.thrill(beat) : 0;
   stage.frame(now, dt, band.leader(beat), beat);
   $('clap').classList.toggle('on', now < handsUntil);
   if (started) showWhere(beat);

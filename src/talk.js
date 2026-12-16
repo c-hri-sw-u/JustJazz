@@ -50,6 +50,7 @@ export class Talk {
     this.asked = null; // { beat, note, done }: what it is thinking about
     this.mind = 0; // how far the angel is from rest, for drawing
     this.tied = new Set();
+    this.named = null; // the last line that was called the tune
   }
 
   /** The model is asked something: how to answer the visitor's last note, or who plays next. */
@@ -90,6 +91,10 @@ export class Talk {
       if (e.by === 'model') this.ideas.push({ note, line: e.line, origin: this.asked?.note ?? null });
       if (this.asked) this.asked.note = null; // it has become this, or came too late
     }
+    if (e.how === 'theme' && e.src === undefined && !this.tied.has(e.line) && this.named !== e.line) {
+      this.named = e.line;
+      this.labels.push({ beat: e.beat, text: 'The tune' });
+    }
     if (e.src === undefined) return;
     const origin = this.notes.find((o) => o.mine && o.n === e.src);
     if (origin) origin.lit = e.beat;
@@ -125,11 +130,18 @@ export class Talk {
     this.ideas = this.ideas.filter((i) => i.note.to > old);
     this.labels = this.labels.filter((l) => l.beat > old);
     this.marks = this.marks.filter((m) => m.beat > old);
+    // Two who play the same together are drawn side by side, the trumpet always on top.
+    const line = (n) => n.voice.split(' ')[0];
+    const mate = !note.mine && note.inst !== 'drums' && this.notes.find((n) => !n.mine && n.inst !== note.inst && n.from === note.from && line(n) === line(note) && n.highs[0] === note.highs[0]);
+    if (mate) (note.inst === 'horn' ? mate : note).beside = true;
     note.seed = this.notes.length ? this.notes.at(-1).seed + 3 : 400;
     // Joined to the one before in the same voice, unless they are a chord or far apart.
     const before = this.notes.findLast((n) => n.voice === note.voice && n.inst === note.inst);
     if (before && note.inst !== 'drums' && note.highs.length === 1 && before.highs.length === 1
-      && note.from - before.from > 0.12 && note.from - before.to < 1) note.before = before;
+      && note.from - before.from > 0.12 && note.from - before.to < 1) {
+      note.before = before;
+      if (!before.mine) before.to = Math.min(before.to, note.from); // one line: it cannot still be there
+    }
     this.notes.push(note);
   }
 
@@ -220,9 +232,17 @@ export class Talk {
       const a = x(note.from), b = Math.max(a + 2, x(upTo(note)) - 1);
       if (!show(b, 0.6)) continue;
       crayon.count = note.seed;
+      const at = (high) => y(high) + (note.beside ? 5 : 0);
       for (const high of note.highs) {
-        const from = note.before ? [[x(Math.min(note.before.to, note.from)), y(note.before.highs[0])]] : [];
-        crayon.draw([...from, [a, y(high)], [b, y(high)]], note.inst === 'drums' ? 5 : 3, colour[note.inst]);
+        // From the one before it goes over in a soft bend, never straight up or down.
+        const bend = [];
+        let on = a;
+        if (note.before) {
+          const p = x(Math.min(note.before.to, note.from)), q = at(note.before.highs[0]);
+          on = Math.min(b, Math.max(a, p + Math.min(16, (x(note.to) - a) * 0.6)));
+          for (let i = 0; i < 8; i++) bend.push([p + (on - p) * (i / 8), q + (at(high) - q) * (1 - Math.cos((i / 8) * Math.PI)) / 2]);
+        }
+        crayon.draw([...bend, [on, at(high)], [b, at(high)]], note.inst === 'drums' ? 5 : 3, colour[note.inst]);
       }
     }
 

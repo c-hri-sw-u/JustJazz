@@ -144,3 +144,13 @@ test('the band says who chose: the first answer is by the rules', () => {
   assert.ok(events.filter((e) => e.tag === 'reply' && e.line).every((e) => e.by === 'rules'));
   assert.equal(talk.ideas.length, 0);
 });
+
+test('a line has no loose ends, and two who play the same are side by side', () => {
+  const talk = new Talk();
+  const own = (beat, dur, inst, midi) => talk.hear({ beat, dur, inst, tag: 'solo', midis: [midi], line: -9, how: 'theme' });
+  own(4, 1.5, 'horn', 70); own(4, 1.5, 'piano', 70); own(5, 1, 'piano', 74); own(5, 1, 'horn', 74); own(6, 1, 'horn', 72);
+  const horn = talk.notes.filter((n) => n.inst === 'horn');
+  assert.deepEqual(horn.map((n) => n.to), [5, 6, 7], 'each is over when the next begins');
+  assert.ok(talk.notes.every((n) => !!n.beside === (n.inst === 'piano')), 'whoever comes first');
+  assert.equal(talk.labels.filter((l) => l.text === 'The tune').length, 1, 'and named once');
+});

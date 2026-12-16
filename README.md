@@ -27,6 +27,7 @@ There is nothing to install beyond Node and Python 3, which serves the page.
 - Space mutes the sound and brings it back; the up and down arrows change the volume. The speaker at the top right shows both, and has a slider when you point at it.
 - The band plays a set: seven kinds of tune, shuffled: swing, a blues, a ballad, a bossa nova, a modal tune, funk and a jazz waltz, each time in another key, at another speed, and with another way in and out. The name at the top left says which it is; the line under it has a piece for the introduction, one for each time round the chords, and one for the ending. Then the room claps, and the next one starts. Add `?tune=blues` (or `rhythm`, `ballad`, `bossa`, `modal`, `funk`, `waltz`) to the address to begin with that one, or `?only=funk` to hear nothing else; `?only=funk,blues` keeps to those two. The cards on the manual's Jazz page do the same, and write it into the address. Each kind has three sets of chords, so when it comes round again the key and the chords are different.
 - Press Enter, or click *Applaud* at the bottom left, to applaud, and the whole room claps with you. The band hears it and plays up.
+- Every tune has a melody of its own, made up on the spot. The band plays it at the start and again at the end, with the solos in between. Play a few notes while the band is coming in, and it makes the melody out of yours.
 - Stop, and the band answers. Stay quiet, and it plays by itself, with a solo for everyone.
 
 Leading and backing are roles, not instruments, and how you play says which you want:
@@ -46,6 +47,7 @@ The bass and the drums are hard to play alone, so there a key held down goes on 
 |---|---|
 | `src/music.js` | Harmony: which notes fit, and which chord an odd note should get |
 | `src/tune.js` | The tunes: their chords, speed, feel and ending, and the order they come in |
+| `src/theme.js` | The melody of a tune: made from one small idea, which may be the visitor's |
 | `src/band.js` | How the band listens and answers. It never waits for anybody |
 | `src/moves.js` | The fourteen ways to answer and the parts to play alone, each with words for a model and a weight for the rules |
 | `src/slip.js` | What a decision model is told: the phrase, the music, the exchange so far, the visitor's habits |
@@ -55,7 +57,7 @@ The bass and the drums are hard to play alone, so there a key held down goes on 
 | `src/audio.js` | Sound: trumpet, piano and bass are samples, drums are synthetic |
 | `src/crowd.js` | The room, cheering and clapping: recordings in `assets`, in turn |
 | `src/stage.js` | The four instruments, how they move, and which one a click lands on |
-| `src/window.js` | The window at the right, and who walks by outside |
+| `src/window.js` | The window at the right, and who walks by outside. The better the band plays, the more of them stop to listen |
 | `src/crayon.js` | The crayon they are drawn with, after the pictures in `docs/style-ref` |
 | `src/angel.js` | The angel at the start of that line, who is the decision model: at rest, or thinking |
 | `tools/icon.html` | Draws the page’s icon, with the same crayon as the band |
