@@ -31,7 +31,7 @@ import { noteAt, nearestChordStep, stepOf, isOdd, reharmonise, voicing, chord, t
 import { PARTS, possible } from './moves.js';
 import { answerSlip, partSlip } from './slip.js';
 import { pick } from './carols.js';
-import { compose, motifFrom, unitFrom, unitOf, fit, themeBars } from './theme.js';
+import { compose, leanTo, motifFrom, unitFrom, unitOf, fit, themeBars } from './theme.js';
 import { WAYS, close, develop, heatAt, invent, quote, voice } from './solo.js';
 
 const PHRASE_GAP = 0.9; // beats of quiet that end a phrase
@@ -193,6 +193,8 @@ export class Band {
     this.advice = null; // what it said: { key, weights, energy }
     this.lastOff = -Infinity;
     this.graceOff = -Infinity; // the same for a note over the theme
+    this.landed = Infinity; // when the last note of these two bars of the theme begins
+    this.hint = null; // what the visitor put after it: { step, n }
     this.reply = null; // { start, end, move, inst }
     this.lastMove = null;
     this.replies = 0;
@@ -323,12 +325,17 @@ export class Band {
     }
     this.fresh = false;
     const joined = unit === this.yours, carol = !joined && this.theme.carol;
+    // A note of theirs at the end of the last two bars: these begin nearer to it. What everybody knows stays, and so does an end.
+    const leant = !!this.hint && !joined && !carol && unit.length > 1 && this.theme.units.includes(unit) && !unit.some((n) => n.land !== undefined);
+    if (leant) unit = leanTo(unit, this.hint, this.bar);
+    this.hint = null;
+    this.landed = unit.length ? this.swing(b + unit.at(-1).t) : b;
     const who = this.themeFor, line = carol && this.inTheme(b) ? unit : fit(unit, (t) => this.chordAt(this.swing(b + t))); // a carol as it is written, on its own chords
-    const number = joined ? ++this.lines : this.themeLine;
+    const number = joined || leant ? ++this.lines : this.themeLine;
     this.keep(who[0], 'theme', line.map((n) => ({ ...n, beat: this.swing(b + n.t) })));
     for (const { t, dur, midi, src } of line) {
       who.forEach((inst, i) => this.queue.push({
-        beat: this.lean(b + t), dur: this.swing(b + t + dur) - this.lean(b + t), inst, tag: 'solo', vel: i ? 0.55 : 0.8, midis: [midi], line: number, how: 'theme', by: 'rules', ...(joined ? { joined } : {}), ...(carol ? { carol } : {}), ...(src === undefined ? {} : { src }),
+        beat: this.lean(b + t), dur: this.swing(b + t + dur) - this.lean(b + t), inst, tag: 'solo', vel: i ? 0.55 : 0.8, midis: [midi], line: number, how: 'theme', by: 'rules', ...(joined ? { joined } : {}), ...(leant ? { leant } : {}), ...(carol ? { carol } : {}), ...(src === undefined ? {} : { src }),
       }));
     }
   }
@@ -453,6 +460,7 @@ export class Band {
     const midi = this.mine === 'drums' ? null : noteAt(ch, safe ? nearestChordStep(ch, step) : step) + (odd ? 1 : 0);
     const note = { beat, step, odd, midi, n: ++this.count };
     this.down.set(id, note);
+    this.hint = role === 'grace' && beat > this.landed - 0.1 ? note : null;
     if (this.mine === 'drums') this.keepGoing(this.nextBeat - 1, id, note); // what is left of this beat
     // A leap up: the drummer catches it on the next off-beat.
     if (role === 'lead' && this.mine !== 'drums' && before && step - before.step >= 4) {
@@ -590,6 +598,8 @@ export class Band {
     this.fresh = this.quoted = false;
     this.more = this.encore = this.idea = this.yours = this.gap = null;
     this.shouts = { last: -Infinity, bar: -Infinity };
+    this.landed = Infinity;
+    this.hint = null;
     this.newTheme();
     this.said = [];
     this.liked = [];
@@ -939,7 +949,8 @@ export class Band {
     // It goes on soon after the visitor, and at once with what they began.
     const sung = theme && !this.playing && !this.replying(b) && (idle || this.fresh || b - this.lastOff > 4);
     if (idle && !theme && b % this.tune.part === 0) this.nextPart(b);
-    const solo = sung ? this.themeFor[0] : idle && !theme ? this.soloist(b) : null;
+    const half = sung && this.soloNow && (b - this.themeFrom(b)) % (2 * this.bar) !== 0; // whoever is in the middle of two bars of it plays them out
+    const solo = half ? this.soloNow : sung ? this.themeFor[0] : idle && !theme ? this.soloist(b) : null;
     if (solo !== this.soloNow && (solo === 'bass' || solo === 'drums')) this.news.push(`${solo}-solo`);
     // Their lines are made some bars ahead: what is left of them ends with their turn.
     if (solo !== this.soloNow) {

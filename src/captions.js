@@ -25,6 +25,7 @@ export const answered = (move, inst, mine) => ANSWERS[move](NAMES[inst] ?? 'band
 export const REMEMBERED = (inst) => `The ${NAMES[inst]} remembers something you played.`;
 export const TAKEN = (back) => (back ? 'The tune you began comes back.' : 'The band makes the tune out of what you played.');
 export const JOINED = (back) => (back ? 'What you played is part of the tune now.' : 'The tune goes on with what you played.');
+export const LEANT = 'The tune turns towards the note you added.';
 export const CAROL = (name, back) => (back ? `${name} once more. They are nearly done.` : `This one begins with “${name}”.`);
 /** They clapped for what this player did, who now goes on with it, or comes back to it later. */
 export const PRAISED = (inst, goesOn, own = false) => {
@@ -37,7 +38,7 @@ export const FITTED = 'The piano changed the chord to fit your note.';
 export const TAGS = {
   echo: 'Yours, again', answer: 'Yours, upside down', lift: 'Yours, higher', tail: 'The end of yours', finish: 'Finishing yours',
   pounce: 'A quick reply', voices: 'Yours, shared', bones: 'Yours, simpler', adorn: 'Yours, with more notes', recall: 'Yours, from before',
-  unison: 'Yours, all together', pad: 'Chords under yours', space: 'An answer on the drums', hush: 'Room for you', theme: 'The tune, from yours', liked: 'You liked this',
+  unison: 'Yours, all together', pad: 'Chords under yours', space: 'An answer on the drums', hush: 'Room for you', theme: 'The tune, from yours', leant: 'Towards your note', liked: 'You liked this',
 };
 
 /** The evening so far, at the top of the page. The cat is a listener too. Nobody is counted where there is no window to see them from. */

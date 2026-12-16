@@ -20,6 +20,7 @@ const RHYTHMS = {
 };
 const TURNS = [1, 1, 1, -1, -1, -1, 2, -2, 0]; // from one note to the next, mostly to a neighbour
 const LEAPS = [3, 4, -3, 4, 3];
+const LEAN = 4; // keys, at most, that the tune goes out of its way for a note of the visitor's
 
 const any = (list, rng) => list[Math.floor(rng() * list.length)];
 const mean = (notes) => notes.reduce((s, n) => s + n.step, 0) / notes.length;
@@ -138,6 +139,21 @@ export function compose(tune, rng, seed = null) {
     return Array.from({ length: bars / 2 }, (_, k) => parts[how[k % 4]](mine, last && !other));
   });
   return { units, seeded: !!seed };
+}
+
+/**
+ * The same two bars, begun nearer to a note of the visitor's: the first few lean towards it,
+ * each less than the one before, and then it is the tune again. The rhythm stays.
+ */
+export function leanTo(unit, { step, n }, bar) {
+  const by = Math.max(-LEAN, Math.min(LEAN, Math.round((step - unit[0].step) * 0.75)));
+  const many = Math.min(3, Math.max(1, unit.filter((x) => x.t < bar).length), Math.ceil(unit.length * 0.6));
+  const steps = unit.map((x, i) => x.step + (i < many ? Math.round(by * (1 - i / 3)) : 0));
+  // Where the line moved it goes on moving.
+  for (let i = many - 1; i >= 0; i--) {
+    if (i + 1 < unit.length && steps[i] === steps[i + 1] && unit[i].step !== unit[i + 1].step) steps[i] += i ? Math.sign(unit[i].step - unit[i + 1].step) : Math.sign(by);
+  }
+  return unit.map((x, i) => ({ ...x, step: Math.max(0, Math.min(17, steps[i])), src: i < many ? n : undefined }));
 }
 
 /** The notes of a unit, for the chords they fall on: { t, dur, midi, src }. `chordAt` takes beats from its start. */

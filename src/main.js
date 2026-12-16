@@ -6,7 +6,7 @@ import { Decider } from './decider.js';
 import { Stage, PLACES, COLOUR, LOOK } from './stage.js';
 import { Light } from './light.js';
 import { Talk } from './talk.js';
-import { Captions, answered, floor, REMEMBERED, FITTED, TAKEN, JOINED, PRAISED, CAROL, evening } from './captions.js';
+import { Captions, answered, floor, REMEMBERED, FITTED, TAKEN, JOINED, LEANT, PRAISED, CAROL, evening } from './captions.js';
 import * as how from './how.js';
 import * as cards from './cards.js';
 
@@ -398,7 +398,7 @@ function showEvent(e, at) {
   }
   if (e.src !== undefined && e.line > told) {
     told = e.line;
-    tell(e.how === 'theme' ? (e.joined ? JOINED : TAKEN)(e.beat > (band.introEnd + band.outroAt) / 2) : e.tag === 'solo' ? REMEMBERED(e.inst) : answered(band.lastMove, e.inst, band.mine));
+    tell(e.leant ? LEANT : e.how === 'theme' ? (e.joined ? JOINED : TAKEN)(e.beat > (band.introEnd + band.outroAt) / 2) : e.tag === 'solo' ? REMEMBERED(e.inst) : answered(band.lastMove, e.inst, band.mine));
   }
   if (e.tag === 'hand') return keepTime(at);
   struck[e.inst] = at;

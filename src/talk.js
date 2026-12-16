@@ -116,7 +116,7 @@ export class Talk {
     if (e.line !== undefined && !this.tied.has(e.line)) { // one thread to a line, from where it began
       this.tied.add(e.line);
       this.threads.push({ origin, note });
-      this.labels.push({ beat: e.beat, text: TAGS[e.how] ?? 'Yours' });
+      this.labels.push({ beat: e.beat, text: TAGS[e.leant ? 'leant' : e.how] ?? 'Yours' });
     }
   }
 

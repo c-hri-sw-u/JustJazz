@@ -128,6 +128,52 @@ test('a note or two over the theme, or a quick turn, is an ornament: it goes on,
   }
 });
 
+test('a note at the end of a phrase turns the next one towards it, a little, and only this once', () => {
+  let n = 0, nearer = 0, moved = 0;
+  for (const id of ids) for (const step of [3, 15]) for (let seed = 1; seed < 12; seed++) {
+    const run = (act) => music(id, seed, { inst: 'piano', act, until: (b) => b.introEnd + b.themeBeats });
+    const plain = run(() => {}), { tune } = plain, size = 2 * tune.bar, from = plain.band.introEnd + size;
+    let midi;
+    const { band, theme, p } = run((t, b) => {
+      const at = b.introEnd + size - 0.4;
+      if (t >= at && t - 0.1 < at) midi = b.userOn(t, step);
+      if (t >= at + 0.6 && t - 0.1 < at + 0.6) b.userOff(t);
+    });
+    const part = (line, a, z) => [...new Map(line.filter((e) => e.beat >= a - 0.01 && e.beat < z - 0.01).map((e) => [e.beat.toFixed(2), e.midis[0]]))]; // two may play it together
+    assert.equal(p.filter((e) => e.tag === 'reply').length, 0);
+    const now = part(theme, from, from + size), was = part(plain.theme, from, from + size);
+    assert.deepEqual(now.map(([t]) => t), was.map(([t]) => t), `${id} ${seed}: the rhythm stays`);
+    assert.deepEqual(part(theme, from + size, Infinity), part(plain.theme, from + size, Infinity), `${id} ${seed}: and the rest of the tune`);
+    const unit = band.theme.units[1], leant = theme.some((e) => e.leant);
+    assert.equal(leant, unit.length > 1 && unit.every((x) => x.land === undefined), id);
+    if (!leant) { assert.deepEqual(now, was); continue; }
+    n++;
+    if (now[0][1] !== was[0][1]) moved++;
+    assert.ok(Math.abs(now[0][1] - was[0][1]) <= 9, 'not far out of its way');
+    if (Math.abs(now[0][1] - midi) < Math.abs(was[0][1] - midi)) nearer++;
+    if (was.length > 5) assert.deepEqual(now.slice(3), was.slice(3), 'then it is the tune again');
+  }
+  assert.ok(n > 50 && nearer === moved && moved / n > 0.9, `${nearer} of ${moved} of ${n}`);
+});
+
+test('in the middle of a phrase it is only an ornament, and a carol stays what it is', () => {
+  for (const id of ids) for (let seed = 1; seed < 6; seed++) {
+    const early = music(id, seed, { inst: 'piano', act: over(0.3, [0]), until: (b) => b.introEnd + 20 });
+    assert.ok(!early.theme.some((e) => e.leant));
+    const tune = arrange(id), band = new Band({ tune, rng: seeded(seed) });
+    band.sit('piano');
+    band.christmas(true);
+    const at = (t) => band.introEnd + 2 * tune.bar - 0.4 - t, got = [];
+    for (let t = band.play(tune, 0); t < band.introEnd + 20; t += 0.1) {
+      if (at(t) <= 0 && at(t - 0.1) > 0) band.userOn(t, 15);
+      if (at(t - 0.5) <= 0 && at(t - 0.6) > 0) band.userOff(t);
+      band.advance(t, t + 0.25);
+      got.push(...band.take(t, t + 0.25));
+    }
+    assert.ok(got.some((e) => e.carol) && !got.some((e) => e.leant), id);
+  }
+});
+
 test('a short ornament leaves the tune as it was, and one after another does too', () => {
   const { band, p } = music('rhythm', 3, { act: over(5, [0, 6, 12, 18]), until: (b) => b.introEnd + b.themeBeats });
   assert.equal(p.filter((e) => e.tag === 'reply').length, 0);
