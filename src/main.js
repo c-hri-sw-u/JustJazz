@@ -94,23 +94,30 @@ $('christmas').onclick = () => {
 };
 setChristmas(false); // every visit begins without it
 
-// ---- the background: for work, or dinner. No applause, soft drums, longer tunes
+// ---- the background: for work, or dinner. No applause, soft drums, longer tunes, and no
+// keys on the page. Whoever plays a note, or picks an instrument, is on stage again.
 
 function setBackground(on) {
   root.classList.toggle('background', on);
   band.background = on;
   $('cup').setAttribute('aria-pressed', on);
 }
-$('cup').onclick = () => {
-  const on = !band.background;
+function changeBackground(on) {
   setBackground(on);
   keep('background', on ? 'on' : 'off');
+  word('calm', on ? 'In the background' : 'On stage');
+  captions.clear(); // what was said there is of no use here
+}
+$('cup').onclick = () => {
+  const on = !band.background;
+  releaseAll();
+  changeBackground(on);
   if (!started) { // how long this one is has not been settled
     TOP = band.play(tune, 0);
     talk.clear(TOP);
     showTune();
   }
-  word('calm', on ? 'In the background' : 'On stage');
+  if (on && started) tell(REJOIN);
   $('cup').blur(); // so that Space goes back to muting
 };
 setBackground(query.has('background') || kept('background') === 'on');
@@ -127,6 +134,7 @@ let before = performance.now() / 1000; // the last frame
 let quietUntil = 0; // no words until then
 let played = false; // has the visitor joined in yet?
 const JOIN = matchMedia('(pointer: coarse)').matches ? 'Tap the keys below to join in.' : 'Press any letter key, or tap the keys below, to join in.';
+const REJOIN = matchMedia('(pointer: coarse)').matches ? 'Tap an instrument when you want to play.' : 'Press a letter key when you want to play.'; // from the background
 const BEGIN = JOIN.replace('join in', 'begin the tune'); // while it is still to be begun
 
 // ---- before the music
@@ -340,6 +348,7 @@ function hush(by, midi) {
 
 function press(step, odd, by) {
   if (!started) return; // the key that wakes the band is not a note yet
+  if (band.background) changeBackground(false);
   if (oneAtATime()) held.clear();
   else release(by);
   const beat = beatNow();
@@ -433,7 +442,9 @@ addEventListener('blur', releaseAll);
 const SEATS = Object.keys(PLACES);
 const TIPS = { bass: 'Hold a key to walk on from it', drums: 'Hold a key to keep it going' };
 function sit(inst) {
-  if (!started || inst === band.mine) return;
+  if (!started) return;
+  if (band.background) changeBackground(false);
+  if (inst === band.mine) return;
   releaseAll();
   band.sit(inst);
   stage.mine = inst;
@@ -585,12 +596,12 @@ function showWords(beat, count) {
   const news = !!text;
   if (count >= 1 && count <= tune.bar) text = '';
   else if (!news && band.where(beat).in !== 'over') {
-    text = played ? floor({ leader: band.leader(beat), mine: band.mine, playing: band.playing, backing: band.backing(beat) }) : JOIN;
-    if (band.open(beat) && !band.theme.seeded && !band.playing && beat < band.introEnd) text = played ? 'Begin the tune, if you like: a few notes will do.' : BEGIN;
+    text = played || band.background ? floor({ leader: band.leader(beat), mine: band.mine, playing: band.playing, backing: band.backing(beat) }) : JOIN;
+    if (!band.background && band.open(beat) && !band.theme.seeded && !band.playing && beat < band.introEnd) text = played ? 'Begin the tune, if you like: a few notes will do.' : BEGIN;
   }
   if ($('say').textContent === text) return;
   $('say').textContent = text;
-  $('say').classList.toggle('idle', !news && played);
+  $('say').classList.toggle('idle', !news && (played || band.background));
   $('say').classList.toggle('join', text === JOIN || text === BEGIN);
   if (text === JOIN || text === BEGIN) circle($('say'));
   $('say').getAnimations().forEach((a) => { a.cancel(); a.play(); });

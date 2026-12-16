@@ -45,9 +45,6 @@ const SHAPES = {
 };
 // A hand. Two of them clap, placed as on the Applaud button.
 const HAND = 'M4 20.5C2.6 17 2 13 2.2 8.800q.2-2 1.8-1.9 1.6.2 1.7 2.100l.3 1.5.2-5.500q.2-2 1.9-2 1.7.1 1.8 2.100l.1 4.6.6-4.900q.3-1.9 1.9-1.7 1.6.3 1.5 2.200l-.3 5.400q2.6-3.2 4.2-2 1.2 1.1-.4 3.3-1.9 3-3.5 6.6-1.6 3.2-5.2 3.2-3.2 0-4.6-2.100z';
-// Everybody claps: the yellow of the button, and skin from light to dark.
-// The hand behind is a shade darker, which is all that tells the two apart.
-const SKINS = [['#f5cf62', '#e3b443'], ['#f6d3b3', '#e6b994'], ['#c48758', '#a96f43'], ['#7a4f38', '#5f3a27']];
 let hand; // made when it is first drawn
 const KINDS = ['note', 'note', 'note', 'star', 'star', 'sparkle', 'sparkle', 'heart'];
 // Where a brush lands for each, and the hand that would rather play it. The kick is
@@ -160,7 +157,7 @@ export class Stage {
     Object.assign(C, PAPERS[name]);
     Object.assign(COLOUR, C.keys);
     this.crayon.ink = C.ink;
-    for (const b of this.bits) if (b.inst) b.colour = C.flying[b.inst]; else if (b.kind === 'heart') b.colour = C.heart;
+    for (const b of this.bits) if (b.inst) b.colour = C.flying[b.inst];
   }
 
   /** `now` and `seconds` are in the clock the frames use. */
@@ -219,13 +216,12 @@ export class Stage {
     return !!(this.seats && this.view) && this.window.touches(x - r.left, y - r.top);
   }
 
-  /** Something thrown to the band, from anywhere in the room: hands, and hearts of a pink that is nobody's: not a hand's, nor the drums'. */
+  /** Something thrown to the band, from anywhere in the room: hands and hearts, only drawn. Colour is for who plays, and this is from nobody on stage. */
   toss() {
     const kind = Math.random() < 0.5 ? 'heart' : 'hands';
-    const skin = SKINS[Math.floor(Math.random() * SKINS.length)];
     this.bits.push({
       x: Math.random() * W, y: FLOOR + 100, kind, life: 1, turn: Math.random() - 0.5,
-      vx: (Math.random() - 0.5) * 120, vy: -170 - Math.random() * 190, size: (24 + Math.random() * 20) * (kind === 'hands' ? 1.7 : 1), skin, colour: kind === 'heart' ? C.heart : skin[0],
+      vx: (Math.random() - 0.5) * 120, vy: -170 - Math.random() * 190, size: (24 + Math.random() * 20) * (kind === 'hands' ? 1.7 : 1),
     });
     if (this.bits.length > 80) this.bits.shift();
   }
@@ -549,22 +545,25 @@ export class Stage {
     }
   }
 
-  /** A pair of hands, clapping: the one in front goes to and fro. */
-  drawHands(scale, skin, life) {
+  /** A pair of hands, clapping: the one in front goes to and fro. Only their outlines, so that the band shows through. */
+  drawHands(scale, life) {
     const { g } = this;
     hand ??= new Path2D(HAND);
     const apart = this.calm ? 0.5 : (1 + Math.cos(life * 42)) / 2; // about four claps a second
+    const placed = (x, y, turn, cx, cy) => {
+      const path = new Path2D();
+      path.addPath(hand, new DOMMatrix().translate(x + cx, y + cy).rotate(turn).translate(-cx, -cy));
+      return path;
+    };
+    const behind = placed(12.5, 3.5, -8, 0, 0), front = placed(6 - apart * 5.5, 7.5 + apart * 4, -22, 9, 12);
     g.scale(scale, scale);
     g.translate(-17, -15);
-    for (const [x, y, turn, cx, cy, colour] of [[12.5, 3.5, -8, 0, 0, skin[1]], [4 + 2 - apart * 5.5, 9 - 1.5 + apart * 4, -22, 9, 12, skin[0]]]) {
-      g.save();
-      g.translate(x + cx, y + cy);
-      g.rotate((turn * Math.PI) / 180);
-      g.translate(-cx, -cy);
-      g.fillStyle = colour;
-      g.fill(hand);
-      g.restore();
-    }
+    Object.assign(g, { strokeStyle: C.ink, lineWidth: 3 / scale, lineJoin: 'round' });
+    g.stroke(front);
+    const around = new Path2D(front); // the other one, where the front one does not hide it
+    around.rect(-40, -40, 120, 120);
+    g.clip(around, 'evenodd');
+    g.stroke(behind);
   }
 
   drawBits(dt) {
@@ -575,15 +574,15 @@ export class Stage {
       b.y += b.vy * dt;
       b.vx *= 1 - dt;
       g.save();
-      g.globalAlpha = Math.min(1, b.life * 2) * (b.inst ? 1 : 0.5); // applause is only in the air: the band stays in front
+      g.globalAlpha = Math.min(1, b.life * 2) * (b.inst ? 1 : 0.65); // applause is only in the air: the band stays in front
       g.translate(b.x, b.y);
       g.rotate(b.turn * (2 - b.life));
       const r = b.size / 2;
-      if (b.kind === 'hands') this.drawHands(b.size / 30, b.skin, b.life);
+      if (b.kind === 'hands') this.drawHands(b.size / 30, b.life);
       else if (b.kind !== 'note') {
         const shape = SHAPES[b.kind].map(([x, y]) => [x * r, y * r]);
-        this.crayon.fill(shape, b.colour, [0, 0]);
-        this.crayon.draw([...shape, shape[0]], 3, b.colour); // its edge, roughened and rounded
+        if (b.inst) this.crayon.fill(shape, b.colour, [0, 0]);
+        this.crayon.draw([...shape, shape[0]], 3, b.inst ? b.colour : C.ink); // its edge, roughened and rounded
       } else {
         this.crayon.fill(oval(-r * 0.2, r * 0.9, r * 0.6, r * 0.44, -0.4), b.colour, [0, 0]);
         this.crayon.draw(curve([[r * 0.35, r * 0.85], [r * 0.25, -r * 0.2], [r * 0.1, -r * 1.15]]), 4, b.colour);
