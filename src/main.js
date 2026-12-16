@@ -36,26 +36,40 @@ const home = ['localhost', '127.0.0.1'].includes(location.hostname);
 const decider = new Decider({ url: home ? '/api/decide' : document.querySelector('meta[name="decider"]').content });
 if (!query.has('rules') && decider.url) decider.connect();
 
-// ---- the paper: the system's choice, until the visitor makes their own
+// What the browser keeps for the next visit. A private window may refuse: then it lasts
+// for this one. Other pages at the same address share the store, hence the long names.
+const keep = (name, value) => { try { localStorage[`justjazz-${name}`] = value; } catch { /* for now only */ } };
+const kept = (name) => { try { return localStorage[`justjazz-${name}`]; } catch { return undefined; } };
+
+// ---- the paper: the system's choice, or the visitor's
 
 const root = document.documentElement;
 function setTheme(name) {
   root.dataset.theme = name;
   stage.paper(name);
   for (const inst in COLOUR) root.style.setProperty(`--${inst}-note`, COLOUR[inst]);
-  $('theme').setAttribute('aria-label', name === 'dark' ? 'Light paper' : 'Dark paper');
 }
-setTheme(root.dataset.theme);
+const system = matchMedia('(prefers-color-scheme: dark)');
+const WORDS = { auto: 'Auto', light: 'Light', dark: 'Dark' };
+function setMode(mode) {
+  root.dataset.mode = mode;
+  setTheme(mode !== 'auto' ? mode : system.matches ? 'dark' : 'light');
+  $('mode').textContent = WORDS[mode];
+  $('theme').setAttribute('aria-label', `Paper: ${mode === 'auto' ? 'auto, as your system has it' : mode}`);
+}
+setMode(root.dataset.mode);
+let modeShown;
 $('theme').onclick = () => {
-  setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark');
+  // From auto, first to the one that is not on now, so that a click always shows; then the other.
+  const [now, other] = system.matches ? ['dark', 'light'] : ['light', 'dark'];
+  setMode({ auto: other, [other]: now, [now]: 'auto' }[root.dataset.mode]);
+  keep('theme', root.dataset.mode);
+  $('mode').classList.add('on');
+  clearTimeout(modeShown);
+  modeShown = setTimeout(() => $('mode').classList.remove('on'), 1400);
   $('theme').blur(); // so that Space goes back to muting
-  try { localStorage.theme = root.dataset.theme; } catch { /* kept for this visit only */ }
 };
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
-  let chosen;
-  try { chosen = localStorage.theme; } catch { /* nothing kept */ }
-  if (!chosen) setTheme(e.matches ? 'dark' : 'light');
-});
+system.addEventListener('change', () => { if (root.dataset.mode === 'auto') setMode('auto'); });
 
 // ---- the window that explains it. The band plays on behind it, but the keys are for reading.
 
@@ -387,6 +401,7 @@ function toggleMute() {
 function setVolume(v) {
   wake();
   sound.set(Math.round(v * 100) / 100, false);
+  if (sound.volume > 0) keep('volume', sound.volume); // silence is for now: next time there should be a band
   showVolume();
 }
 /** The speaker: one to three waves for the volume, a cross when nothing can be heard. */
@@ -414,6 +429,7 @@ addEventListener('keydown', (e) => {
   e.preventDefault();
   toggleMute();
 });
+if (+kept('volume') > 0) sound.set(+kept('volume'), false);
 showVolume();
 
 // The Shift and Space keycaps sink with the real ones.

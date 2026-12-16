@@ -19,8 +19,8 @@ const PAPERS = {
     keys: { horn: '#f7d56b', bass: '#ef9a76', piano: '#86c1c6', drums: '#f2b5b0' },
   },
   dark: {
-    paper: '#1c2927', ink: '#ece6d3', card: '#263936', ivory: '#ece6d3', solid: '#0f1a18', lit: '#f0bf48', onColour: '#14211f',
-    horn: '#ab7c1c', bass: '#a24f35', piano: '#2c6a72', drums: '#9b555d', wood: '#704638', shadow: '#33473f',
+    paper: '#121b19', ink: '#ece6d3', card: '#1e2d2a', ivory: '#ece6d3', solid: '#0f1a18', lit: '#f0bf48', onColour: '#14211f',
+    horn: '#ab7c1c', bass: '#a24f35', piano: '#2c6a72', drums: '#9b555d', wood: '#704638', shadow: '#2a3b35',
     flying: { horn: '#f5dd9c', bass: '#f5bda4', piano: '#aedddd', drums: '#f3cacb' }, brush: '#ee8a5f',
     keys: { horn: '#f0bf48', bass: '#ee8a5f', piano: '#74c3c6', drums: '#eb9ea1' },
   },

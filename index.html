@@ -45,15 +45,18 @@
 <meta name="decider" content="https://just-jazz.gochris.workers.dev">
 <script>
   // Before anything is drawn, so that the wrong paper never flashes by.
-  try { document.documentElement.dataset.theme = localStorage.theme; } catch {}
-  if (!['light', 'dark'].includes(document.documentElement.dataset.theme)) {
-    document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  // `mode` is what the visitor chose, and `theme` what that comes to now.
+  {
+    const { dataset } = document.documentElement;
+    try { dataset.mode = localStorage['justjazz-theme']; } catch {}
+    if (!['light', 'dark'].includes(dataset.mode)) dataset.mode = 'auto';
+    dataset.theme = dataset.mode !== 'auto' ? dataset.mode : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   }
 </script>
 <style>
   :root { --paper: #eceee5; --card: #f7f6ee; --ink: #1f5147; --home: #fffef9; --horn: #f7d56b; --red: #d8683f; --wobble: 14px 9px 12px 8px / 9px 13px 8px 12px; }
   :root { color-scheme: light; --on: var(--ink); }
-  :root[data-theme="dark"] { color-scheme: dark; --paper: #182624; --card: #263936; --ink: #ece6d3; --home: #46544f; --horn: #ab7c1c; --red: #ee8a5f; --on: #14211f; }
+  :root[data-theme="dark"] { color-scheme: dark; --paper: #0d1514; --card: #1e2d2a; --ink: #ece6d3; --home: #46544f; --horn: #ab7c1c; --red: #ee8a5f; --on: #14211f; }
   * { box-sizing: border-box; }
   body { margin: 0; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; background: var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .2 0 0 0 0 .3 0 0 0 0 .25 0 0 0 .2 -.07'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)'/%3E%3C/svg%3E"); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
   #stage { flex: 1; min-height: 0; width: 100%; display: block; }
@@ -111,7 +114,13 @@
   .speaker .cross { stroke: var(--red); }
   .speaker[data-waves="0"] .box { opacity: .55; }
   #theme svg { display: block; width: 36px; height: 36px; fill: var(--horn); stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-  :root[data-theme="light"] .sun, :root[data-theme="dark"] .moon { display: none; }
+  /* It shows what is chosen, and a click says it in a word too. */
+  #theme { position: relative; }
+  #theme g { display: none; }
+  :root[data-mode="light"] #theme .sun, :root[data-mode="dark"] #theme .moon, :root[data-mode="auto"] #theme .both { display: block; }
+  #theme .bare { fill: none; }
+  #mode { position: absolute; top: 100%; right: 0; width: 36px; text-align: center; font-size: 13px; font-weight: 600; opacity: 0; transition: opacity .4s; pointer-events: none; }
+  #mode.on { opacity: 1; transition-duration: .1s; }
   #volume { appearance: none; -webkit-appearance: none; width: 110px; height: 20px; margin: 0; background: linear-gradient(var(--ink) 0 0) left / calc(9px + (100% - 18px) * var(--at)) 6px no-repeat, linear-gradient(color-mix(in srgb, var(--ink) 25%, var(--paper)) 0 0) center / 100% 6px no-repeat; border-radius: 99px; cursor: pointer; opacity: 0; transition: opacity .2s; }
   #sound:hover #volume, #volume:focus-visible { opacity: 1; }
   #volume::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--card); border: 1.5px solid var(--ink); }
@@ -372,9 +381,10 @@
     <path class="cross" d="M29.5 17.5l9 9m0-9l-9 9"/>
   </svg></button>
   <button id="theme"><svg viewBox="0 0 36 36" aria-hidden="true">
-    <path class="moon" d="M22 5.5q-12 1-13 12.5 0 12 12.5 13.5 6.5 0 9.5-5.5-10 1.5-13-6-2.5-8 4-14.5z"/>
+    <g class="moon"><path d="M22 5.5q-12 1-13 12.5 0 12 12.5 13.5 6.5 0 9.5-5.5-10 1.5-13-6-2.5-8 4-14.5z"/></g>
     <g class="sun"><path d="M18 11q7 .5 7 7-.5 7-7 7.5-7-.5-7.5-7.5.5-6.5 7.5-7z"/><path d="M18 3v3M18 30v3M3 18h3.5M30 18h3M7.5 7.5l2 2M26.5 27l2 2M28.5 7.5l-2 2M9.5 26.5l-2 2"/></g>
-  </svg></button>
+    <g class="both"><path class="bare" d="M18 8q9.500.5 9.500 10-.5 9.500-9.500 10"/><path d="M18 8q-9.500.5-9.800 10 .3 9.500 9.800 10z"/><path d="M18 2v2.500M18 31.500v2.500M2 18h2.800M6.500 6.500l2 2M8.500 27.500l-2 2"/></g>
+  </svg><span id="mode" aria-hidden="true"></span></button>
 </div>
 <div id="intro">
   <blockquote>Life is a lot like jazz. It’s best when you improvise.</blockquote>

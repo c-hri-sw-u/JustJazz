@@ -2,7 +2,9 @@
 
 **Play along with a live jazz band in your browser.** A trumpet, a double bass, a piano and drums are playing, and one of the instruments is yours. Step in whenever you like, with your keyboard or by touch: the band listens, makes room and answers. It is free, there is nothing to install, and you don’t need to know any music.
 
-![A trumpet on a stool, a double bass, a piano and a drum kit, drawn in crayon](assets/share.png)
+**[Join the show: gochris.work/JustJazz](https://gochris.work/JustJazz/)**
+
+[![A trumpet on a stool, a double bass, a piano and a drum kit, drawn in crayon](assets/share.png)](https://gochris.work/JustJazz/)
 
 The idea it started from is in [docs/initial-idea.md](docs/initial-idea.md).
 
@@ -21,7 +23,7 @@ There is nothing to install beyond Node and Python 3, which serves the page.
 - The keys go down for the band too, in the colour of whoever plays: its answers and solos, and everything on the instrument you sit at.
 - Click an instrument, or press 1 to 4, to sit at it: trumpet, bass, piano, drums.
 - The book at the top left has five pages: a welcome, the keys, what is on the screen, how the band answers, and a little jazz, with a map of the tune that follows the music. The left and right arrows turn them.
-- The moon at the top right turns the paper dark, and the sun turns it light. Until you choose, it follows your system.
+- The button at the top right changes the paper: light, dark, or auto, which follows your system. The browser remembers that, and the volume. It does not remember muting, so there is always a band when you come back.
 - Space mutes the sound and brings it back; the up and down arrows change the volume. The speaker at the top right shows both, and has a slider when you point at it.
 - The band plays a set: a swing tune, a blues, a ballad and a bossa nova, shuffled, each time in another key, at another speed, and with another way in and out. The name at the top left says which it is; the line under it has a piece for the introduction, one for each time round the chords, and one for the ending. Then the room claps, and the next one starts. Add `?tune=blues` (or `rhythm`, `ballad`, `bossa`) to the address to begin with that one.
 - Press Enter, or click *Applaud* at the bottom left, to applaud, and the whole room claps with you. The band hears it and plays up.
