@@ -88,7 +88,7 @@ The page is plain files, so GitHub Pages can serve it as it is. The key cannot b
 2. `npm run deploy:worker`. It prints an address that ends in `workers.dev`.
 3. `wrangler secret put OPENROUTER_API_KEY -c worker/wrangler.toml`, and paste the key when it asks. Make one at OpenRouter for this alone, with a credit limit.
 4. If the page will not be at `gochris.work/JustJazz`, change that address at the top of `index.html`, where search engines and shared links find it.
-5. Put the address the worker got into `<meta name="decider" content="">` in `index.html`.
+5. Put the address the worker got into `<meta name="decider">` in `index.html`.
 6. Push, and turn on Pages in the repository's settings, for the branch `main` and the folder `/`.
 
 Anybody can find that address, so the worker only passes on questions this band could ask. It answers only the pages listed as `ORIGINS` in `worker/wrangler.toml`, allows each visitor 40 questions a minute, and stops for the day once `DOLLARS_A_DAY` is spent. Whenever it says no, the band goes on by its rules. It keeps no record of visitors: an address is only counted, by Cloudflare, for that minute.

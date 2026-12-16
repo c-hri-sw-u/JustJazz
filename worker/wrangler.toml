@@ -1,6 +1,8 @@
 name = "just-jazz"
 main = "index.js"
 compatibility_date = "2026-02-05"
+workers_dev = true
+preview_urls = false # one address is enough
 
 [vars]
 MODEL = "perplexity/pplx-decider-flash-v1.2"

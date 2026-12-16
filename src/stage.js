@@ -16,14 +16,12 @@ const PAPERS = {
     horn: '#f7d56b', bass: '#ef9a76', piano: '#86c1c6', drums: '#f2b5b0', wood: '#d9a088', shadow: '#c9cfc1',
     // What flies out of them, and their colour on the keys:
     flying: { horn: '#f2cb62', bass: '#f2aa8d', piano: '#92c9ca', drums: '#f1b7b5' }, brush: '#d8683f',
-    second: { horn: '#e9915a', bass: '#f7d56b', piano: '#f7f6ee', drums: '#e2806c' }, // in their flowers
     keys: { horn: '#f7d56b', bass: '#ef9a76', piano: '#86c1c6', drums: '#f2b5b0' },
   },
   dark: {
     paper: '#1c2927', ink: '#ece6d3', card: '#263936', ivory: '#ece6d3', solid: '#0f1a18', lit: '#f0bf48', onColour: '#14211f',
     horn: '#ab7c1c', bass: '#a24f35', piano: '#2c6a72', drums: '#9b555d', wood: '#704638', shadow: '#33473f',
     flying: { horn: '#f5dd9c', bass: '#f5bda4', piano: '#aedddd', drums: '#f3cacb' }, brush: '#ee8a5f',
-    second: { horn: '#e08a3c', bass: '#d9643a', piano: '#3b858d', drums: '#c9606e' },
     keys: { horn: '#f0bf48', bass: '#ee8a5f', piano: '#74c3c6', drums: '#eb9ea1' },
   },
 };
@@ -44,22 +42,6 @@ const SHAPES = {
   }),
   heart: [...curve([[0, -0.42], [0.28, -0.82], [0.72, -0.86], [0.98, -0.46], [0.82, 0.06], [0.42, 0.52], [0, 0.92]]),
     ...curve([[0, 0.92], [-0.42, 0.52], [-0.82, 0.06], [-0.98, -0.46], [-0.72, -0.86], [-0.28, -0.82], [0, -0.42]])],
-};
-// Flowers, for applause: even petals around a middle, and nothing else. `edge` is half of a
-// petal, as [how far out, how far to the side].
-const flower = (petals, edge, eye) => {
-  const petal = [...edge.map(([o, w]) => [o, -w]), ...edge.slice(0, -1).reverse()];
-  return {
-    eye,
-    petals: curve(Array.from({ length: petals }, (_, k) => {
-      const a = (k / petals) * Math.PI * 2, c = Math.cos(a), n = Math.sin(a);
-      return petal.map(([out, side]) => [n * out + c * side, n * side - c * out]);
-    }).flat(), true),
-  };
-};
-const FLOWERS = {
-  round: flower(5, [[0.3, 0.2], [0.55, 0.36], [0.85, 0.3], [1, 0]], 0.27),
-  daisy: flower(8, [[0.36, 0.13], [0.62, 0.21], [0.88, 0.17], [1, 0]], 0.3),
 };
 // A hand. Two of them clap, placed as on the Applaud button.
 const HAND = 'M4 20.5C2.6 17 2 13 2.2 8.800q.2-2 1.8-1.9 1.6.2 1.7 2.100l.3 1.5.2-5.500q.2-2 1.9-2 1.7.1 1.8 2.100l.1 4.6.6-4.900q.3-1.9 1.9-1.7 1.6.3 1.5 2.200l-.3 5.400q2.6-3.2 4.2-2 1.2 1.1-.4 3.3-1.9 3-3.5 6.6-1.6 3.2-5.2 3.2-3.2 0-4.6-2.100z';
@@ -174,7 +156,7 @@ export class Stage {
     Object.assign(C, PAPERS[name]);
     Object.assign(COLOUR, C.keys);
     this.crayon.ink = C.ink;
-    for (const b of this.bits) b.colour = C.flying[b.inst];
+    for (const b of this.bits) if (b.inst) b.colour = C.flying[b.inst];
   }
 
   /** `now` and `seconds` are in the clock the frames use. */
@@ -227,16 +209,13 @@ export class Stage {
     return Object.keys(PLACES)[Math.floor(sx / SLOT)] ?? null;
   }
 
-  /** Something thrown to the band, from anywhere in the room: hearts, flowers and hands. */
+  /** Something thrown to the band, from anywhere in the room: hands, and hearts in the same colours. */
   toss() {
-    const all = Object.keys(C.flying);
-    const flowers = Object.keys(FLOWERS);
-    const kind = ['heart', 'hands', flowers[Math.floor(Math.random() * flowers.length)]][Math.floor(Math.random() * 3)];
-    const inst = all[Math.floor(Math.random() * all.length)];
+    const kind = Math.random() < 0.5 ? 'heart' : 'hands';
     const skin = SKINS[Math.floor(Math.random() * SKINS.length)];
     this.bits.push({
       x: Math.random() * W, y: FLOOR + 100, kind, life: 1, turn: Math.random() - 0.5,
-      vx: (Math.random() - 0.5) * 120, vy: -170 - Math.random() * 190, size: (24 + Math.random() * 20) * ({ heart: 1, hands: 1.7 }[kind] ?? 1.25), inst, skin, colour: C.flying[inst],
+      vx: (Math.random() - 0.5) * 120, vy: -170 - Math.random() * 190, size: (24 + Math.random() * 20) * (kind === 'hands' ? 1.7 : 1), skin, colour: skin[0],
     });
     if (this.bits.length > 80) this.bits.shift();
   }
@@ -553,14 +532,6 @@ export class Stage {
     }
   }
 
-  drawFlower({ petals, eye }, r, colour, second) {
-    const at = (points) => points.map(([x, y]) => [x * r, y * r]);
-    const edge = at(petals);
-    this.crayon.fill(edge, colour, [0, 0]);
-    this.crayon.draw([...edge, edge[0]], 2, colour);
-    this.crayon.fill(oval(0, 0, r * eye, r * eye), second, [0, 0]);
-  }
-
   /** A pair of hands, clapping: the one in front goes to and fro. */
   drawHands(scale, skin, life) {
     const { g } = this;
@@ -591,8 +562,7 @@ export class Stage {
       g.translate(b.x, b.y);
       g.rotate(b.turn * (2 - b.life));
       const r = b.size / 2;
-      if (FLOWERS[b.kind]) this.drawFlower(FLOWERS[b.kind], r, b.colour, C.second[b.inst]);
-      else if (b.kind === 'hands') this.drawHands(b.size / 30, b.skin, b.life);
+      if (b.kind === 'hands') this.drawHands(b.size / 30, b.skin, b.life);
       else if (b.kind !== 'note') {
         const shape = SHAPES[b.kind].map(([x, y]) => [x * r, y * r]);
         this.crayon.fill(shape, b.colour, [0, 0]);
