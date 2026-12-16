@@ -131,11 +131,12 @@ export class Talk {
   }
 
   /**
-   * In an area { left, top, width, height, behind } of the page, in pixels. `behind` is
-   * for a low window, where it passes behind the band and has to be quieter.
+   * In an area { left, top, width, height, behind, bare } of the page, in pixels. `behind`
+   * is for a low window, where it passes behind the band and has to be quieter; `bare` is
+   * a piece of it to look at (guide.js), without the angel and without fading.
    */
   draw(g, crayon, { colour, ink, paper }, area, beat, dt = 0, calm = false) {
-    const { left, top, width, height: tall, behind } = area;
+    const { left, top, width, height: tall, behind, bare } = area;
     const here = left + width * NOW;
     const per = Math.max(34, width / 17); // pixels to a beat
     const x = (b) => here - (beat - b) * per;
@@ -143,9 +144,9 @@ export class Talk {
     const floor = top + tall - 26; // the beats; the words are under them
     const y = (high) => floor - 14 - thick / 2 - high * (tall - 45 - thick);
     // She stands at the left; in a low window the name of the tune is there, and no room for her.
-    const size = behind ? 0 : Math.max(52, Math.min(112, tall - 22, width * 0.2));
+    const size = behind || bare ? 0 : Math.max(52, Math.min(112, tall - 22, width * 0.2));
     const margin = Math.min(24, width * 0.03);
-    const edge = left + (behind ? 225 : margin + size * 1.05 + 6);
+    const edge = left + (bare ? -FADE : behind ? 225 : margin + size * 1.05 + 6);
     // How strong a thing is, and whether it is still to be seen, which ends at `at`.
     const show = (at, much = 1) => { g.globalAlpha = Math.max(0, much) * (behind ? 0.75 : 1); return at > edge - 30 && much > 0.01; };
     const upTo = (note) => Math.min(note.to, beat);

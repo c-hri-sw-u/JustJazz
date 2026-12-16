@@ -18,7 +18,7 @@ There is nothing to install beyond Node and Python 3, which serves the page.
 - Hold Shift to play a note a little off on purpose. Keep holding it and the piano changes the chord to fit. At the drums, Shift hits harder.
 - The keys go down for the band too, in the colour of whoever plays: its answers and solos, and everything on the instrument you sit at.
 - Click an instrument, or press 1 to 4, to sit at it: trumpet, bass, piano, drums.
-- The book at the top left explains the band, the keys and a few words of jazz, with a map of the tune that follows the music.
+- The book at the top left has five pages: a welcome, the keys, what is on the screen, how the band answers, and a little jazz, with a map of the tune that follows the music. The left and right arrows turn them.
 - The moon at the top right turns the paper dark, and the sun turns it light. Until you choose, it follows your system.
 - Space mutes the sound and brings it back; the up and down arrows change the volume. The speaker at the top right shows both, and has a slider when you point at it.
 - The band plays a set: a swing tune, a blues, a ballad and a bossa nova, shuffled, each time in another key, at another speed, and with another way in and out. The name at the top left says which it is; the line under it has a piece for the introduction, one for each time round the chords, and one for the ending. Then the room claps, and the next one starts. Add `?tune=blues` (or `rhythm`, `ballad`, `bossa`) to the address to begin with that one.
@@ -53,14 +53,16 @@ The bass and the drums are hard to play alone, so there a key held down goes on 
 | `src/stage.js` | The four instruments, how they move, and which one a click lands on |
 | `src/crayon.js` | The crayon they are drawn with, after the pictures in `docs/style-ref` |
 | `src/angel.js` | The angel at the start of that line, who is the decision model: at rest, or thinking |
+| `src/how.js`, `src/guide.js` | The book that explains it all, and its pictures, drawn by the same code as the page |
 | `src/captions.js` | The words under the name of the tune: what the band makes of your notes, and what musicians call it |
 | `src/talk.js` | The line under the band: what the visitor played, and what the band made of it |
-| `src/how.js` | The window that explains it |
 | `src/main.js` | The clock and the keyboard, and what connects the rest |
 
 Three numbers at the top of `src/band.js` shape most of the feel, all in beats: how much quiet ends a phrase (`PHRASE_GAP`), how long before the band plays by itself (`IDLE_BEATS`), and how long an odd note is held before it gets a new chord (`HELD_ODD`).
 
 The samples (FluidR3) load from `gleitz.github.io/midi-js-soundfonts` when the page opens. Without a network, a synthetic tone stands in.
+
+The two crowd recordings in `assets` are by freesound_community on Pixabay, free to use under the [Pixabay Content License](https://pixabay.com/service/license-summary/). That licence goes with the recordings; they are here as part of this page, not to be passed on by themselves.
 
 ## The decision model
 

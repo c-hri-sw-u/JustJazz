@@ -117,6 +117,8 @@ export function strip(width, height) {
 }
 /** Each player's colour, on the stage and on the keys. */
 export const COLOUR = { ...C.keys };
+/** The paper, the ink and the rest of it, as they are now. */
+export const LOOK = C;
 /** Where each stands: the middle of its slot, on the floor. */
 export const PLACES = Object.fromEntries(['horn', 'bass', 'piano', 'drums'].map((inst, i) => [inst, [SLOT * (i + 0.5), FLOOR]]));
 // Where notes come out of those without a bell.

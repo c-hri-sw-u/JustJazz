@@ -1,5 +1,8 @@
-// The window that explains the band: its small pictures, and a map of the tune that
-// follows the music while the window is open.
+// The window that explains it all, in five pages: its small pictures, and a map of the
+// tune that follows the music while the window is open.
+
+import { paint } from './guide.js';
+import { noteAt, noteName, isChordTone } from './music.js';
 
 const $ = (id) => document.getElementById(id);
 let tune; // the one whose map is drawn
@@ -25,35 +28,96 @@ function picture({ you, band = [], bass = 0 }) {
 
 $('answers').innerHTML = PICTURES.map((p) => `<figure>${picture(p)}<figcaption><b>${p.name}</b>${p.say}</figcaption></figure>`).join('');
 
-/** Draw the map of another tune. */
+const spell = (symbol) => symbol.replace(/^([A-G])b/, '$1♭').replace('b9', '♭9').replace('b5', '♭5');
+
+/** Draw the map of another tune: a box for each bar, with its chords in it. */
 export function chart(next) {
   tune = next;
+  let bar = 0;
   $('map').style.setProperty('--bars', tune.rows[0].bars);
-  $('map').innerHTML = tune.rows.map((r) => `<span class="part">${r.letter}</span>${'<i></i>'.repeat(r.bars)}`).join('');
+  $('map').innerHTML = tune.rows.map((r) => `<span class="part">${r.letter}</span>${Array.from({ length: r.bars }, () => {
+    const names = [tune.at(bar * 4), tune.at(bar * 4 + 2)].map((c) => spell(c.chord.symbol));
+    bar++;
+    return `<i>${names[0] === names[1] ? `<span>${names[0]}</span>` : names.map((n) => `<span>${n}</span>`).join('')}</i>`;
+  }).join('')}`).join('');
+  $('map').classList.toggle('long', tune.rows[0].bars > 4);
   cells = [...$('map').querySelectorAll('i')];
+  $('parts').hidden = tune.rows[0].letter !== 'A'; // a blues only counts its lines
   $('tune').textContent = tune.title;
   $('about').textContent = tune.about;
 }
 
-const spell = (symbol) => symbol.replace(/^([A-G])b/, '$1♭').replace('b9', '♭9').replace('b5', '♭5');
+// A few of the keys at the bottom of the page, which do what those do.
+const FEW = [1, 2, 3, 4, 5, 6, 7, 8];
+$('few').innerHTML = FEW.map((s, i) => `<span style="--rise: ${i / 7}"></span>`).join('');
 
-/** Light the bar that is playing. Before the music there is none, and none when a tune ends. */
-export function follow(beat, chord, waiting = 'Start the band and watch it move.') {
+let clock = 0; // seconds, for showing how it goes before the band has started
+let shown = '';
+/**
+ * Follow the music: the bar and the beat on the map, and the keys of the chord. `beat` is
+ * null while the band is not on the map, and `waiting` says why; without a reason it has
+ * not started, and then this goes round by itself.
+ */
+export function follow(beat, chord, waiting) {
   if (!$('how').open) return;
-  const bar = beat === null ? -1 : Math.floor((((beat % tune.beats) + tune.beats) % tune.beats) / 4);
-  cells.forEach((c, i) => c.classList.toggle('on', i === bar));
-  const text = bar < 0 ? waiting : `Now: bar ${bar + 1}, ${spell(chord.symbol)}`;
-  if ($('where').textContent !== text) $('where').textContent = text;
+  const trial = beat === null && !waiting;
+  if (trial) { beat = (clock * tune.bpm) / 60; chord = tune.at(beat).chord; }
+  const at = beat === null ? -1 : Math.floor(((beat % tune.beats) + tune.beats) % tune.beats);
+  const now = `${tune.title} ${at} ${chord.symbol} ${waiting}`;
+  if (now === shown) return;
+  shown = now;
+  cells.forEach((c, i) => {
+    c.classList.toggle('on', i === Math.floor(at / 4));
+    c.style.setProperty('--beat', (at % 4) + 1);
+  });
+  $('playing').textContent = trial ? 'The first tune will be' : 'The band is playing';
+  $('where').innerHTML = at < 0 ? waiting
+    : `Bar ${Math.floor(at / 4) + 1} of ${cells.length}. Count along: ${[1, 2, 3, 4].map((n) => `<b class="${n === (at % 4) + 1 ? 'on' : ''}">${n}</b>`).join(' ')}`;
+  [...$('few').children].forEach((key, i) => {
+    const midi = noteAt(chord, FEW[i]);
+    key.className = isChordTone(chord, midi) ? 'solid' : '';
+    key.textContent = noteName(chord, midi);
+  });
+  $('chord').textContent = spell(chord.symbol);
 }
 
-/** Who chooses the answers is told as it is. */
+// ---- its pages
+
+const tabs = [...document.querySelectorAll('#tabs [role="tab"]')];
+const pageOf = (tab) => $(tab.getAttribute('aria-controls'));
+let turned = tabs[0]; // it opens where it was left
+
+function turn(tab, focus = false) {
+  turned = tab;
+  for (const t of tabs) {
+    t.setAttribute('aria-selected', t === tab);
+    t.tabIndex = t === tab ? 0 : -1;
+    pageOf(t).hidden = t !== tab;
+  }
+  $('pages').scrollTop = 0;
+  if (focus) tab.focus();
+}
+for (const t of tabs) t.onclick = () => turn(t);
+for (const b of document.querySelectorAll('#how .next')) b.onclick = () => turn(tabs[tabs.indexOf(turned) + 1], true);
+// The arrows turn the pages. This comes before the listener in main.js that keeps the
+// keys from the band while the window is open.
+addEventListener('keydown', (e) => {
+  const way = { ArrowRight: 1, ArrowLeft: -1 }[e.code];
+  if (!$('how').open || !way || e.metaKey || e.ctrlKey || e.altKey) return;
+  e.preventDefault();
+  turn(tabs[(tabs.indexOf(turned) + way + tabs.length) % tabs.length], true);
+}, true);
+turn(turned);
+
+/** Keep the pictures of the open page moving. */
+export function show(seconds, dt) { clock = seconds; if ($('how').open) paint(pageOf(turned), seconds, dt); }
+
+/** Who chooses the answers is told as it is: `data-model` says for which of the two a text is. */
 export function open(withModel) {
-  $('chooser').textContent = withModel
-    ? 'A small AI model reads a short description of your line and picks one that fits. When it is slow, simple rules pick instead. It never writes the notes.'
-    : 'A few simple rules pick one that fits, with some chance in it.';
+  for (const el of document.querySelectorAll('#how [data-model]')) el.hidden = (el.dataset.model === 'yes') !== withModel;
   $('how').showModal();
   $('how').focus(); // the window, not its close button
-  $('how').scrollTop = 0;
+  $('pages').scrollTop = 0;
 }
 $('how').addEventListener('click', (e) => { if (e.target === $('how')) $('how').close(); }); // beside the window
 $('close').onclick = () => $('how').close();

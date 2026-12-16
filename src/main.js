@@ -425,6 +425,24 @@ const captions = new Captions();
 const say = (what) => { if (performance.now() > quietUntil) captions.teach(what, performance.now() / 1000); };
 const tell = (text) => { if (performance.now() > quietUntil) captions.put(text, performance.now() / 1000); };
 let told = 0; // the last line of the band's that was spoken of
+/** Somebody has drawn round these words, about one and a half times, with a crayon. */
+function circle(el) {
+  const words = document.createRange();
+  words.selectNodeContents(el);
+  const { width: w } = words.getBoundingClientRect(), h = el.offsetHeight; // as wide as its longest line
+  // Twice, not quite the same: the two take turns, as the drawings on the stage do.
+  const round = (seed) => {
+    let d = '';
+    for (let i = 0; i <= 54; i++) {
+      const a = -2.3 + (i / 36) * Math.PI * 2, out = 3.5 * Math.sin(i * 0.31 + seed) + (i / 54) * 4;
+      const side = (v, half) => Math.sign(v) * Math.abs(v) ** 0.55 * half; // rounder than a box, squarer than an egg
+      d += `${i ? 'L' : 'M'}${(w / 2 + side(Math.cos(a), w / 2 + 11 + out)).toFixed(1)} ${(h / 2 + side(Math.sin(a), h / 2 + 8 + out)).toFixed(1)}`;
+    }
+    return `<path pathLength="1" d="${d}"/>`;
+  };
+  el.insertAdjacentHTML('beforeend', `<svg width="${w}" height="${h}" aria-hidden="true">${round(0)}${round(0.5)}</svg>`);
+}
+
 function showWords(beat, count) {
   let text = captions.now(performance.now() / 1000);
   const news = !!text;
@@ -435,6 +453,8 @@ function showWords(beat, count) {
   if ($('say').textContent === text) return;
   $('say').textContent = text;
   $('say').classList.toggle('idle', !news && played);
+  $('say').classList.toggle('join', text === JOIN);
+  if (text === JOIN) circle($('say'));
   $('say').getAnimations().forEach((a) => { a.cancel(); a.play(); });
 }
 
@@ -469,6 +489,7 @@ function frame() {
   if (started) showWhere(beat);
   const ch = band.chordAt(beat);
   const { in: place } = band.where(beat);
+  how.show(now, dt);
   how.follow(started && place === 'tune' ? beat : null, ch, started ? { intro: 'The introduction.', outro: 'The ending.', over: 'Applause.' }[place] : undefined);
   if (ch.symbol !== shownChord) {
     shownChord = ch.symbol;
