@@ -59,6 +59,10 @@ export function hatch(from, to, length, count) {
   });
 }
 
+/** A heart, about 1 from middle to edge. */
+export const HEART = [...curve([[0, -0.42], [0.28, -0.82], [0.72, -0.86], [0.98, -0.46], [0.82, 0.06], [0.42, 0.52], [0, 0.92]]),
+    ...curve([[0, 0.92], [-0.42, 0.52], [-0.82, 0.06], [-0.98, -0.46], [-0.72, -0.86], [-0.28, -0.82], [0, -0.42]])];
+
 export class Crayon {
   constructor(g, ink) {
     this.g = g;

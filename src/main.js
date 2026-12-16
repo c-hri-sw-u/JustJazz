@@ -5,7 +5,7 @@ import { Sound } from './audio.js';
 import { Decider } from './decider.js';
 import { Stage, PLACES, COLOUR } from './stage.js';
 import { Talk } from './talk.js';
-import { Captions, answered, floor, REMEMBERED, FITTED, TAKEN } from './captions.js';
+import { Captions, answered, floor, REMEMBERED, FITTED, TAKEN, PRAISED } from './captions.js';
 import * as how from './how.js';
 import * as cards from './cards.js';
 
@@ -203,7 +203,8 @@ function showWhere(beat) {
   if ($('phase').textContent !== text) $('phase').textContent = text;
 }
 
-// ---- clapping: Applaud at the bottom, or Enter, and the whole room does.
+// ---- clapping: Applaud at the bottom, or Enter, and the whole room does. It tells the band
+// that the visitor liked what they have just heard.
 
 let thrown = { until: 0, next: 0 };
 function clap() {
@@ -215,7 +216,11 @@ function clap() {
   handsUntil = now + 4;
   thrown = { until: now + 2, next: now };
   band.cheer(0.5);
-  say('cheer');
+  const liked = band.praise(beatNow());
+  if (!liked) return say('cheer');
+  talk.love(liked, beatNow());
+  captions.clear();
+  tell(PRAISED(liked.inst, liked.goesOn, liked.kind === 'yours'));
 }
 $('clap').onclick = () => { clap(); $('clap').blur(); };
 addEventListener('keydown', (e) => {

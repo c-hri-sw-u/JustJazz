@@ -1,7 +1,7 @@
 // The stage: four instruments in crayon, no players. They are moved by the same
 // events that make the sound, so what is seen is what is heard.
 
-import { Crayon, curve, line, oval, hatch } from './crayon.js';
+import { Crayon, HEART, curve, line, oval, hatch } from './crayon.js';
 import { Window, place } from './window.js';
 
 const W = 1600;
@@ -41,8 +41,7 @@ const SHAPES = {
     const c = Math.cos((k * Math.PI) / 2), s = Math.sin((k * Math.PI) / 2);
     return [[0, -1.15], [0.1, -0.5], [0.22, -0.22], [0.5, -0.1]].map(([x, y]) => [x * c - y * s, x * s + y * c]);
   }),
-  heart: [...curve([[0, -0.42], [0.28, -0.82], [0.72, -0.86], [0.98, -0.46], [0.82, 0.06], [0.42, 0.52], [0, 0.92]]),
-    ...curve([[0, 0.92], [-0.42, 0.52], [-0.82, 0.06], [-0.98, -0.46], [-0.72, -0.86], [-0.28, -0.82], [0, -0.42]])],
+  heart: HEART,
 };
 // A hand. Two of them clap, placed as on the Applaud button.
 const HAND = 'M4 20.5C2.6 17 2 13 2.2 8.800q.2-2 1.8-1.9 1.6.2 1.7 2.100l.3 1.5.2-5.500q.2-2 1.9-2 1.7.1 1.8 2.100l.1 4.6.6-4.900q.3-1.9 1.9-1.7 1.6.3 1.5 2.200l-.3 5.400q2.6-3.2 4.2-2 1.2 1.1-.4 3.3-1.9 3-3.5 6.6-1.6 3.2-5.2 3.2-3.2 0-4.6-2.100z';
@@ -268,7 +267,7 @@ export class Stage {
     g.lineCap = g.lineJoin = 'round';
     if (this.seats && this.talk) {
       g.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
-      this.talk.draw(g, this.crayon, { colour: COLOUR, ink: C.ink, paper: C.paper }, this.strip, beat, dt, this.calm);
+      this.talk.draw(g, this.crayon, { colour: COLOUR, ink: C.ink, paper: C.paper, love: C.heart }, this.strip, beat, dt, this.calm);
     }
     if (this.seats && this.view) {
       if (!calm) this.window.step(dt, Math.max(0, Math.min(1, beat - (this.beat ?? beat))), this.look === 'dark');

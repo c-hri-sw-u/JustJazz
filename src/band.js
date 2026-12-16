@@ -26,10 +26,10 @@
 // The bass and the drums are hard to play alone, so there a key that is held down goes on
 // by itself, in time: the bass walks from that note, and the drum keeps its place in the beat.
 
-import { noteAt, nearestChordStep, isOdd, reharmonise, voicing } from './music.js';
+import { noteAt, nearestChordStep, stepOf, isOdd, reharmonise, voicing } from './music.js';
 import { PARTS, possible } from './moves.js';
 import { answerSlip, partSlip } from './slip.js';
-import { compose, motifFrom, fit, themeBars } from './theme.js';
+import { compose, motifFrom, unitFrom, fit, themeBars } from './theme.js';
 
 const PHRASE_GAP = 0.9; // beats of quiet that end a phrase
 const IDLE_BEATS = 12; // quiet for this long and the band takes over
@@ -38,6 +38,7 @@ const BACKING_FOR = { horn: 0, piano: 8, bass: 2.5, drums: 2.5 }; // quiet that 
 
 const THINK = 0.25; // beats of quiet after which it is worth asking a model
 const FRESH = 128; // beats, about a minute: after that the visitor is only listening, and the rules will do
+const TIMES = 3; // how often a line they clapped for is used again, before it gets old; once more may come late
 const MEMORY = 12; // how many of the visitor's phrases are kept
 
 // The band on its own, when no model says otherwise: a part from PARTS, and how lively.
@@ -166,6 +167,11 @@ export class Band {
     this.singers = ['horn']; // who plays it
     this.fresh = false; // it has just been made from something of the visitor's, and not been heard yet
     this.themeLine = null; // its number among the lines, this time
+    this.said = []; // the last lines the band played: { inst, kind, notes, root }, for when somebody claps
+    this.liked = []; // those the visitor clapped for in this tune: the same, with `times` they have been used again
+    this.more = null; // what to go on with now: { liked, left }
+    this.encore = null; // who may play on, and until when: { inst, until }
+    this.quoted = false; // was the last solo line one of those?
     this.opener = 0; // the place in SET this tune begins at
     this.heat = 0; // what applause has done to them: 0 to 1
     this.energy = 0.4;
@@ -274,15 +280,79 @@ export class Band {
       this.news.push(last ? 'head-out' : 'head');
     }
     this.fresh = false;
-    const who = this.themeFor;
-    for (const { t, dur, midi, src } of fit(unit, (t) => this.chordAt(this.swing(b + t)))) {
+    const who = this.themeFor, line = fit(unit, (t) => this.chordAt(this.swing(b + t)));
+    this.keep(who[0], 'theme', line.map((n) => ({ ...n, beat: this.swing(b + n.t) })));
+    for (const { t, dur, midi, src } of line) {
       who.forEach((inst, i) => this.queue.push({
         beat: this.swing(b + t), dur: this.swing(b + t + dur) - this.swing(b + t), inst, tag: 'solo', vel: i ? 0.55 : 0.8, midis: [midi], line: this.themeLine, how: 'theme', by: 'rules', ...(src === undefined ? {} : { src }),
       }));
     }
   }
 
+  // ---- applause: more of that
+
+  /** Remember a line the band is about to play. `root` is the one it was made from, if somebody liked that. */
+  keep(inst, kind, notes, root = null) {
+    const line = notes.map(({ beat, dur, midi }) => ({ beat, dur, step: midi === undefined ? null : stepOf(this.chordAt(beat), midi) }));
+    if (line.length) this.said = [...this.said, { inst, kind, root, notes: kind === 'drums' ? line : line.filter((n) => n.step !== null) }].slice(-6);
+  }
+  /** The visitor came in: the rest of it was never heard. */
+  stopped(beat) {
+    this.said = this.said.map((s) => ({ ...s, notes: s.notes.filter((n) => n.beat <= beat) })).filter((s) => s.notes.length);
+  }
+
+  /**
+   * The visitor claps. It is for the line they have just heard, or are hearing: whoever
+   * played it goes on with it, and it comes back later in the tune. It may be their own:
+   * then the band answers as always, and keeps it. Returns that line, or null when there
+   * was none.
+   */
+  praise(now) {
+    const own = this.ownLine();
+    const heard = [...this.said, ...(own ? [own] : [])].sort((a, b) => a.notes[0]?.beat - b.notes[0]?.beat).filter((s) => s.notes.length && s.notes[0].beat <= now && s.notes.at(-1).beat + s.notes.at(-1).dur > now - 8);
+    // It takes people a moment: a line that has only just begun is not what they mean.
+    const line = heard.findLast((s) => s.notes[0].beat <= now - (s === own ? 0 : 1.5)) ?? heard.at(-1);
+    if (!line) return null;
+    let liked = line.root;
+    if (!liked && line.kind !== 'drums' && line.notes.length > (line === own ? 1 : 2)) {
+      const start = line.notes[0].beat;
+      liked = { ...line, times: 0, notes: line.notes.map((n) => ({ ...n, beat: n.beat - Math.floor(start) })) };
+      line.root = liked;
+      this.liked = [...this.liked, liked].slice(-3);
+    }
+    const goesOn = line !== own && !this.playing && line.inst !== null && !this.inTheme(now) && now < this.outroAt - this.themeBeats - this.bar;
+    if (liked && liked.times < TIMES) this.more = { liked, left: 2 };
+    if (goesOn) {
+      const turn = PARTS[this.part.id].trade || line.kind === 'reply' ? this.four : this.tune.part;
+      // However long they clap, somebody else gets a turn after that.
+      const from = this.encore?.inst === line.inst ? this.encore.from : now;
+      this.encore = { inst: line.inst, from, until: Math.min((Math.floor(now / turn) + 1) * turn + this.four, Math.ceil(from / this.four) * this.four + 4 * this.four) };
+      if (line.kind === 'reply') { // nobody is waiting for the visitor now: they have said it with their hands
+        this.lastOff = -Infinity;
+        this.soloFrom = 0;
+      }
+    }
+    return { inst: line.inst, kind: line.kind, goesOn, notes: line.notes };
+  }
+
+  /** What the visitor is playing, or played last, as a line. At the drums it is no melody. */
+  ownLine() {
+    const notes = this.phrase.length ? this.melody() : this.remembered;
+    if (!notes?.length || notes[0].midi === null) return null;
+    const { n } = notes[0];
+    return { inst: this.mine, kind: 'yours', n, notes: notes.map(({ beat, dur, step }) => ({ beat, dur, step })), root: this.liked.find((l) => l.kind === 'yours' && l.n === n) ?? null };
+  }
+
+  /** A line they liked, another way each time. */
+  again(liked, b) {
+    const first = liked.notes[0].beat, way = liked.times++ % 3;
+    const phrase = way === 1 ? this.adorned(liked.notes) : liked.notes;
+    return this.shape(phrase, ['lift', 'echo', 'answer'][way], b + (first % 1));
+  }
+
   soloist(beat) {
+    if (this.encore && beat >= this.encore.until) this.encore = null;
+    if (this.encore && !(this.backing(beat) && this.encore.inst === this.mine)) return this.encore.inst;
     const at = Math.max(0, this.section);
     if (this.backing(beat)) { // somebody they can back
       const others = ['horn', 'piano'].filter((i) => i !== this.mine);
@@ -385,6 +455,8 @@ export class Band {
     this.section = -1;
     this.planned = null;
     this.soloFrom = 0;
+    this.more = this.encore = null;
+    this.stopped(beat);
   }
 
   startBacking() {
@@ -395,6 +467,7 @@ export class Band {
     if (this.soloNow && this.soloNow !== 'horn' && this.soloNow !== 'piano' || this.soloNow === this.mine || (this.inTheme(this.nextBeat) && this.singers.includes(this.mine))) {
       this.cut('solo');
       this.soloFrom = 0;
+      this.stopped(this.nextBeat);
     }
     this.news.push(`backing-${this.mine}`);
   }
@@ -425,8 +498,11 @@ export class Band {
     this.soloFrom = this.turns = this.heat = 0;
     this.theme = compose(tune, this.rng);
     this.singers = any(slow ? [['horn'], ['piano']] : [['horn'], ['piano'], ['horn', 'piano'], ['horn', 'piano']]);
-    this.fresh = false;
-    this.themeLine = null;
+    this.fresh = this.quoted = false;
+    this.themeLine = this.more = this.encore = null;
+    this.said = [];
+    this.liked = [];
+    this.remembered &&= this.remembered.map((n) => ({ ...n, beat: n.beat - 1e4 * this.bar })); // long ago: not what they clap for now
     this.down.clear();
     this.walking = null;
     this.phrase = [];
@@ -578,6 +654,8 @@ export class Band {
           midis: [n.inst === 'bass' ? n.midi - 24 : n.midi], line: from.line, src: n.src, how: move, by: from.by,
         });
       }
+      const lead = notes.filter((n) => n.inst === notes[0].inst);
+      this.keep(notes[0].inst, 'reply', lead);
       this.reply.end = Math.max(...notes.map((n) => n.beat + n.dur));
       if (inst === 'piano' && move !== 'unison') this.comp(notes[0].beat, 0.8, 0.4, 'reply');
       if (this.mine !== 'drums') this.fill(Math.ceil(this.reply.end), move === 'lift' ? 2 : 1, 'reply');
@@ -627,14 +705,7 @@ export class Band {
       return by(this.shape(main.map((n, i) => ({ ...n, dur: ((main[i + 1]?.beat ?? n.beat + 2) - n.beat) * 0.95 })), 'echo', start));
     }
     if (move === 'adorn') {
-      const full = phrase.flatMap((n, i) => {
-        const next = phrase[i + 1];
-        const gap = next ? next.beat - n.beat : 0;
-        if (gap < 0.7) return [n];
-        const step = n.step + (next.step > n.step ? 1 : -1);
-        return [{ ...n, dur: gap * 0.45 }, { beat: n.beat + gap / 2, dur: gap * 0.45, step, odd: false }];
-      });
-      return by(this.shape(full, 'echo', start));
+      return by(this.shape(this.adorned(phrase), 'echo', start));
     }
     if (move === 'recall') {
       const old = this.heard.slice(0, -2); // not what they have just played: something from before
@@ -646,6 +717,17 @@ export class Band {
       return others.flatMap((who) => by(notes, who));
     }
     return by(this.shape(phrase, move, start));
+  }
+
+  /** With a note slipped in wherever there is room. */
+  adorned(phrase) {
+    return phrase.flatMap((n, i) => {
+      const next = phrase[i + 1];
+      const gap = next ? next.beat - n.beat : 0;
+      if (gap < 0.7) return [n];
+      const step = n.step + (next.step > n.step ? 1 : -1);
+      return [{ ...n, dur: gap * 0.45 }, { beat: n.beat + gap / 2, dur: gap * 0.45, step, odd: false }];
+    });
   }
 
   /** Who answers: never the visitor's own instrument, and a low line may get a low answer. */
@@ -787,7 +869,10 @@ export class Band {
     this.playDrums(b, who, alone);
     if (theme) {
       const at = (b - this.introEnd) % this.tune.beats, unit = 2 * this.bar;
-      if (sung && at % unit === 0) this.playTheme(b, this.theme.units[at / unit], b >= this.outroAt - this.themeBeats);
+      const back = b >= this.outroAt - this.themeBeats;
+      // Near the end of it, what the visitor liked best is in it too.
+      const dear = back && b === this.outroAt - 2 * unit && this.liked.findLast((l) => l.kind !== 'theme');
+      if (sung && at % unit === 0) this.playTheme(b, dear ? unitFrom(dear.notes, this.tune, this.rng) : this.theme.units[at / unit], back);
     } else if (solo === 'drums') { if (b % this.four === 0) this.playDrumSolo(b); }
     else if (solo && b % this.bar === 0 && b % this.four !== 3 * this.bar && b >= this.soloFrom) this.playSolo(b);
   }
@@ -1051,6 +1136,7 @@ export class Band {
     const beats = size === 3 ? BEATS3 : BEATS;
     const rhythm = beats[Math.floor(this.rng() * beats.length)];
     const drums = ['snare', 'tom', 'floor'];
+    this.keep('drums', 'drums', Array.from({ length: 4 * size }, (_, i) => ({ beat: b + i, dur: 1 })));
     // Say something, say it again on other drums, get busy, then roll back to the band.
     for (const bar of [0, 1]) {
       rhythm.forEach((t, i) => hit(bar * size + t, i % 3 === 2 ? 'kick' : drums[(i + bar) % 2 + (this.rng() < 0.2 ? 1 : 0)], 0.6 + 0.2 * this.rng()));
@@ -1117,15 +1203,28 @@ export class Band {
       if (beat < end) this.queue.push({ beat, dur, inst, tag: 'solo', vel, midis: [midi - lower], line, by: this.chosen ? 'model' : 'rules', ...from });
       this.chosen = false;
     };
-    if (this.rng() < 0.15) { // breathe; at the bass, on a low note that holds the others up
+    const { more } = this;
+    if (!more && this.rng() < 0.15) { // breathe; at the bass, on a low note that holds the others up
       if (inst === 'bass') push(b, 2.5, this.near(this.chordAt(b).root) + lower, 0.8);
       return;
     }
     this.soloFrom = b + 2 * this.bar;
+    // What they clapped for: at once, and now and then later, but not for ever.
+    const dear = more ? more.liked : !this.quoted && this.rng() < 0.35 ? this.liked.filter((l) => l.times < TIMES + 1).at(-1) : null;
+    if (more && --more.left <= 0) this.more = null;
+    this.quoted = !!dear;
+    if (dear && dear.times < TIMES + 1) {
+      const notes = this.again(dear, b).filter((n) => n.beat < end);
+      this.keep(inst, 'solo', notes, dear);
+      for (const n of notes) push(n.beat, n.dur, n.midi, 0.75, { how: 'liked' });
+      return;
+    }
     if (this.remembered?.length > 2 && this.rng() < 0.4) {
       // Something the visitor played, turned over.
       const start = b + (this.remembered[0].beat % 1), made = ++this.lines;
-      for (const n of this.shape(this.remembered, this.rng() < 0.5 ? 'echo' : 'answer', start)) push(n.beat, n.dur, n.midi, 0.7, { line: made, src: n.src, how: 'recall' });
+      const notes = this.shape(this.remembered, this.rng() < 0.5 ? 'echo' : 'answer', start);
+      this.keep(inst, 'solo', notes.filter((n) => n.beat < end));
+      for (const n of notes) push(n.beat, n.dur, n.midi, 0.7, { line: made, src: n.src, how: 'recall' });
       this.news.push('remembered');
       return;
     }
@@ -1133,6 +1232,7 @@ export class Band {
     const rhythm = lines[Math.floor(this.rng() * lines.length)];
     let dir = this.rng() < 0.5 ? 1 : -1;
     let step = this.soloStep;
+    const made = [];
     rhythm.forEach((t, i) => {
       if (step > 14) dir = -1;
       else if (step < 4) dir = 1;
@@ -1143,8 +1243,11 @@ export class Band {
       const last = i === rhythm.length - 1;
       if (last || t % 1 === 0) step = nearestChordStep(ch, step);
       const gap = last ? 1.6 : this.swing(b + rhythm[i + 1]) - beat;
-      push(beat, Math.min(gap * 0.95, 1.8), noteAt(ch, step), t % 1 ? 0.75 : 0.6);
+      const n = { beat, dur: Math.min(gap * 0.95, 1.8), midi: noteAt(ch, step) };
+      if (beat < end) made.push(n);
+      push(beat, n.dur, n.midi, t % 1 ? 0.75 : 0.6);
     });
+    this.keep(inst, 'solo', made);
     this.soloStep = step;
   }
 }

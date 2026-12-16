@@ -21,6 +21,7 @@
 
 import { TAGS } from './captions.js';
 import { angel, ring } from './angel.js';
+import { HEART } from './crayon.js';
 
 const LOW = 53, HIGH = 84; // the notes at the bottom and the top; the bass is drawn two octaves up
 const KIT_ROWS = 17;
@@ -45,6 +46,7 @@ export class Talk {
     this.threads = []; // { src, note }
     this.washes = []; // { note, from, until }
     this.marks = []; // { beat, inst }
+    this.hearts = []; // { note, beat }: what the visitor clapped for
     this.labels = []; // { beat, text }
     this.ideas = []; // { note, origin, line }: what the model chose
     this.asked = null; // { beat, note, done }: what it is thinking about
@@ -62,6 +64,13 @@ export class Talk {
   musing(beat) {
     const { asked } = this;
     return !!asked && beat >= asked.beat && beat < Math.max(asked.beat + MUSING, asked.done ?? asked.beat + LATE);
+  }
+
+  /** They clapped for this line: a heart on its highest note so far. */
+  love({ inst, kind, notes }, beat) {
+    const there = this.notes.filter((n) => !!n.mine === (kind === 'yours') && n.inst === inst && n.from <= beat && notes.some((m) => Math.abs(m.beat - n.from) < 0.01));
+    const note = there.reduce((a, b) => (a && a.highs[0] >= b.highs[0] ? a : b), null);
+    if (note && !this.hearts.some((h) => there.includes(h.note))) this.hearts.push({ note, beat });
   }
 
   /** The visitor's own note. It goes on until `release`. */
@@ -94,6 +103,12 @@ export class Talk {
     if (e.how === 'theme' && e.src === undefined && !this.tied.has(e.line) && this.named !== e.line) {
       this.named = e.line;
       this.labels.push({ beat: e.beat, text: 'The tune' });
+    }
+    if (e.how === 'liked' && this.named !== e.line) {
+      this.named = e.line;
+      this.labels.push({ beat: e.beat, text: TAGS.liked });
+      const loved = this.hearts.at(-1)?.note;
+      if (loved && e.beat - loved.from < KEEP / 2) this.threads.push({ origin: loved, note });
     }
     if (e.src === undefined) return;
     const origin = this.notes.find((o) => o.mine && o.n === e.src);
@@ -128,6 +143,7 @@ export class Talk {
     this.threads = this.threads.filter((t) => t.note.to > old);
     this.washes = this.washes.filter((w) => w.until > old);
     this.ideas = this.ideas.filter((i) => i.note.to > old);
+    this.hearts = this.hearts.filter((h) => h.note.to > old);
     this.labels = this.labels.filter((l) => l.beat > old);
     this.marks = this.marks.filter((m) => m.beat > old);
     // Two who play the same together are drawn side by side, the trumpet always on top.
@@ -142,6 +158,8 @@ export class Talk {
       note.before = before;
       if (!before.mine) before.to = Math.min(before.to, note.from); // one line: it cannot still be there
     }
+    // The same player has gone on to something else: the last line ends there.
+    if (!note.mine && note.inst !== 'drums') for (const n of this.notes) if (!n.mine && n.inst === note.inst && n.from < note.from) n.to = Math.min(n.to, note.from);
     this.notes.push(note);
   }
 
@@ -150,7 +168,7 @@ export class Talk {
    * is for a low window, where it passes behind the band and has to be quieter; `bare` is
    * a piece of it to look at (guide.js), without the angel and without fading.
    */
-  draw(g, crayon, { colour, ink, paper }, area, beat, dt = 0, calm = false) {
+  draw(g, crayon, { colour, ink, paper, love }, area, beat, dt = 0, calm = false) {
     const { left, top, width, height: tall, behind, bare } = area;
     const here = left + width * NOW;
     const per = Math.max(34, width / 17); // pixels to a beat
@@ -308,6 +326,18 @@ export class Talk {
       const from = origin ? [x(origin.from), over(origin)] : [0, 0], to = [x(note.from), over(note)];
       crayon.count = note.seed + 2;
       halo(thick * 0.9 + from[0] + (to[0] - from[0]) * ease, from[1] + (to[1] - from[1]) * ease - Math.sin(Math.PI * ease) * 14);
+    }
+    for (const { note, beat: at } of this.hearts) {
+      if (!show(x(note.from))) continue;
+      const age = Math.max(0, beat - at), r = 8.5 * Math.min(1, age * 3) * (1 + (calm ? 0 : 0.5 * Math.exp(-age * 2.5))); // it pops up
+      // Drawn as the halo is: its colour, with ink around it. With a halo there, it floats above
+      // that, or beside it where the strip ends.
+      const halo = crowned.has(note), low = over(note) - 17 < top - 4;
+      const up = halo && !low ? 17 : 3, side = halo && low ? 22 : 0;
+      const shape = HEART.map(([px, py]) => [x(note.from) + thick * 0.9 + side + px * r, Math.max(top - 4, over(note) - up) + py * r]);
+      crayon.count = note.seed + 3;
+      crayon.fill(shape, love, [0, 0]);
+      crayon.draw([...shape, shape[0], shape[1]], 2.4, ink);
     }
     const asking = this.asked?.note && beat - this.asked.beat < LATE && this.asked.well !== false ? this.asked : null;
     if (asking && show(x(asking.note.from), Math.min(1, (beat - asking.beat) * 5))) {

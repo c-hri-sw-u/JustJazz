@@ -24,13 +24,18 @@ const ANSWERS = {
 export const answered = (move, inst, mine) => ANSWERS[move](NAMES[inst] ?? 'band', mine === 'drums' ? 'rhythm' : 'line');
 export const REMEMBERED = (inst) => `The ${NAMES[inst]} remembers something you played.`;
 export const TAKEN = (back) => (back ? 'The tune you began comes back.' : 'The band makes the tune out of what you played.');
+/** They clapped for what this player did, who now goes on with it, or comes back to it later. */
+export const PRAISED = (inst, goesOn, own = false) => {
+  if (own) return 'You liked your own line. The band will keep it.';
+  return goesOn ? `You liked that, so the ${NAMES[inst]} ${inst === 'drums' ? 'go' : 'goes'} on with it.` : 'You liked that. They will come back to it.';
+};
 export const FITTED = 'The piano changed the chord to fit your note.';
 
 // The same in two or three words, under the line itself (talk.js).
 export const TAGS = {
   echo: 'Yours, again', answer: 'Yours, upside down', lift: 'Yours, higher', tail: 'The end of yours', finish: 'Finishing yours',
   pounce: 'A quick reply', voices: 'Yours, shared', bones: 'Yours, simpler', adorn: 'Yours, with more notes', recall: 'Yours, from before',
-  unison: 'Yours, all together', pad: 'Chords under yours', space: 'An answer on the drums', hush: 'Room for you', theme: 'The tune, from yours',
+  unison: 'Yours, all together', pad: 'Chords under yours', space: 'An answer on the drums', hush: 'Room for you', theme: 'The tune, from yours', liked: 'You liked this',
 };
 
 /** With nothing new to tell: who has the floor. */
