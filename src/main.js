@@ -402,9 +402,9 @@ function showEvent(e, at) {
     tell(e.leant ? LEANT : e.how === 'theme' ? (e.joined ? JOINED : TAKEN)(e.beat > (band.introEnd + band.outroAt) / 2) : e.tag === 'solo' ? REMEMBERED(e.inst) : answered(band.lastMove, e.inst, band.mine));
   }
   if (e.tag === 'hand') return keepTime(at);
-  struck[e.inst] = at;
   const { mine } = band;
-  if (e.inst === mine) return;
+  if (e.inst === mine) return; // the band's own player, while the visitor rests: nobody comes in with them
+  struck[e.inst] = at;
   if ((mine === 'bass' || mine === 'drums') && Math.abs(at - struck[mine]) < TOGETHER) stage.together(e.inst);
   else if (e.inst === 'drums' && e.tag === 'time' && e.src) stage.together('drums'); // the drummer caught a leap of theirs
 }
