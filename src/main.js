@@ -5,6 +5,7 @@ import { Sound } from './audio.js';
 import { Decider } from './decider.js';
 import { Stage, PLACES, COLOUR, LOOK } from './stage.js';
 import { Light } from './light.js';
+import { nearest } from './fingers.js';
 import { Talk } from './talk.js';
 import { Captions, answered, floor, REMEMBERED, FITTED, TAKEN, JOINED, LEANT, PRAISED, CAROL, evening } from './captions.js';
 import * as how from './how.js';
@@ -443,6 +444,10 @@ addEventListener('blur', releaseAll);
 
 const SEATS = Object.keys(PLACES);
 const TIPS = { bass: 'Hold a key to walk on from it', drums: 'Hold a key to keep it going' };
+const ROWS_OF_KEYS = matchMedia('(max-width: 600px)'); // as in the style sheet
+const showTip = () => { $('tip').textContent = TIPS[band.mine] ?? (ROWS_OF_KEYS.matches ? 'Right and up is higher' : 'Further right is higher'); };
+ROWS_OF_KEYS.addEventListener('change', showTip);
+showTip();
 function sit(inst) {
   if (!started) return;
   if (band.background) changeBackground(false);
@@ -455,7 +460,7 @@ function sit(inst) {
   shownChord = '';
   $('keys').classList.toggle('kit', inst === 'drums');
   $('shift').textContent = inst === 'drums' ? 'to hit harder' : 'to play a little off';
-  $('tip').textContent = TIPS[inst] ?? 'Further right is higher';
+  showTip();
   if (TIPS[inst]) { quietUntil = 0; captions.clear(); say(`sit-${inst}`); }
 }
 addEventListener('keydown', (e) => {
@@ -478,6 +483,7 @@ const keys = Array.from({ length: KEY_STEPS }, (_, step) => {
   k.className = 'key';
   k.dataset.step = step;
   k.style.setProperty('--rise', step / (KEY_STEPS - 1));
+  k.style.setProperty('--at', (step % 9) / 8); // in its row, where there are two
   // The note on top; below it, as a keycap, the computer key that plays it.
   const name = document.createElement('span');
   name.className = 'note';
@@ -488,12 +494,12 @@ const keys = Array.from({ length: KEY_STEPS }, (_, step) => {
   $('keys').append(k);
   return k;
 });
-const under = (e) => document.elementFromPoint(e.clientX, e.clientY)?.closest('.key');
+const under = (e, on) => keys[nearest(keys.map((k) => k.getBoundingClientRect()), e.clientX, e.clientY, on && keys.indexOf(on))];
 const fingers = new Map(); // each pointer -> the key it is on
 const name = (e) => `pointer ${e.pointerId}`;
 $('keys').addEventListener('pointerdown', (e) => {
+  if (e.button) return;
   const k = under(e);
-  if (!k) return;
   e.preventDefault();
   $('keys').setPointerCapture(e.pointerId);
   fingers.set(e.pointerId, k);
@@ -501,12 +507,14 @@ $('keys').addEventListener('pointerdown', (e) => {
 });
 $('keys').addEventListener('pointermove', (e) => {
   if (!fingers.has(e.pointerId)) return;
-  const k = under(e);
-  if (k && k !== fingers.get(e.pointerId)) {
+  const k = under(e, fingers.get(e.pointerId));
+  if (k !== fingers.get(e.pointerId)) {
     fingers.set(e.pointerId, k);
     press(+k.dataset.step, e.shiftKey, name(e));
   }
 });
+// Two quick notes are not a double tap: no zooming in on them, and no magnifying glass.
+$('keys').addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
 for (const t of ['pointerup', 'pointercancel']) {
   $('keys').addEventListener(t, (e) => { fingers.delete(e.pointerId); release(name(e)); });
 }

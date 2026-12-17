@@ -71,6 +71,7 @@ The bass and the drums are hard to play alone, so there a key held down goes on 
 | `src/how.js`, `src/guide.js` | The book that explains it all, and its pictures, drawn by the same code as the page |
 | `src/cards.js` | The cards in it: which kinds of tune you have heard, and which to play |
 | `src/captions.js` | The words under the name of the tune: what the band makes of your notes, and what musicians call it |
+| `src/fingers.js` | Which key a finger means, when it lands beside one. On a narrow page the keys are in two rows, the higher notes above |
 | `src/talk.js` | The line under the band: what the visitor played, and what the band made of it |
 | `src/main.js` | The clock and the keyboard, and what connects the rest |
 
