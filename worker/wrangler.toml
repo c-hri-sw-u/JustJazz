@@ -7,7 +7,7 @@ preview_urls = false # one address is enough
 [vars]
 MODEL = "perplexity/pplx-decider-flash-v1.2"
 # The pages that may ask, with a space between them.
-ORIGINS = "https://gochris.work http://gochris.work https://c-hri-sw-u.github.io"
+ORIGINS = "https://justjazz.gochris.work https://gochris.work http://gochris.work https://c-hri-sw-u.github.io"
 # About 37,000 answers. After that the band goes by its rules until midnight, UTC.
 DOLLARS_A_DAY = "0.20"
 DOLLARS_A_QUESTION = "0.00001"
